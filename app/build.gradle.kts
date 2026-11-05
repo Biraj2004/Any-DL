@@ -98,3 +98,32 @@ dependencies {
     implementation(libs.androidx.security.crypto)
 }
 
+// Automatically copy newly built release APK and AAB to the root "APK Release" directory
+val copyReleaseArtifactsTask = tasks.register("copyReleaseArtifacts") {
+    doLast {
+        val rootDir = project.rootDir
+        val targetDir = File(rootDir, "APK Release")
+        if (!targetDir.exists()) {
+            targetDir.mkdirs()
+        }
+
+        val apkFile = File(layout.buildDirectory.asFile.get(), "outputs/apk/release/app-release.apk")
+        if (apkFile.exists()) {
+            val destApk = File(targetDir, "AnyDL-v${android.defaultConfig.versionName}-release.apk")
+            apkFile.copyTo(destApk, overwrite = true)
+            println("Successfully copied release APK to: ${destApk.absolutePath}")
+        }
+
+        val aabFile = File(layout.buildDirectory.asFile.get(), "outputs/bundle/release/app-release.aab")
+        if (aabFile.exists()) {
+            val destAab = File(targetDir, "AnyDL-v${android.defaultConfig.versionName}-release.aab")
+            aabFile.copyTo(destAab, overwrite = true)
+            println("Successfully copied release AAB to: ${destAab.absolutePath}")
+        }
+    }
+}
+
+afterEvaluate {
+    tasks.findByName("assembleRelease")?.finalizedBy(copyReleaseArtifactsTask)
+    tasks.findByName("bundleRelease")?.finalizedBy(copyReleaseArtifactsTask)
+}
