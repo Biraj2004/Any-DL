@@ -85,12 +85,19 @@ flowchart LR
 
 ```
 Any DL/
-├── guide/                                  # Reverse engineering & implementation guides
+├── guide/                                  # Implementation & platform protocol specifications
 │   ├── 01_APK_REVERSE_ENGINEERING_FINDINGS.md
 │   ├── 02_CORE_WORKFLOW_AND_DOWNLOAD_ENGINE.md
 │   ├── 03_AD_COMPONENTS_AND_TELEMETRY_INVENTORY.md
-│   ├── 04_ANY_DL_CLONE_ARCHITECTURE_AND_BRANDING.md
-│   └── 05_REPLICATION_AND_DEVELOPMENT_ROADMAP.md
+│   ├── 04_ANY_DL_ARCHITECTURE_AND_BRANDING.md
+│   ├── 05_REPLICATION_AND_DEVELOPMENT_ROADMAP.md
+│   ├── 06_INSTAGRAM_DOWNLOAD_SPEC.md
+│   ├── 07_X_TWITTER_DOWNLOAD_SPEC.md
+│   ├── 08_FACEBOOK_DOWNLOAD_SPEC.md
+│   ├── 09_THREADS_DOWNLOAD_SPEC.md
+│   ├── 10_REDDIT_DOWNLOAD_SPEC.md
+│   ├── 11_GOOGLE_PLAY_STORE_READINESS_GUIDE.md
+│   └── README.md
 ├── app/
 │   ├── build.gradle.kts
 │   ├── src/

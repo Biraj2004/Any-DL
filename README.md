@@ -72,13 +72,14 @@ All architectural analyses, protocol specifications, and implementation guides a
 1. [**01. Engineering Analysis Findings**](guide/01_APK_REVERSE_ENGINEERING_FINDINGS.md): Binary deconstruction of commercial downloader distribution packages, multi-DEX structures, recovered SQLite Room database schemas, and manifest components.
 2. [**02. Core Workflow & Download Engine**](guide/02_CORE_WORKFLOW_AND_DOWNLOAD_ENGINE.md): Media extraction logic: GraphQL web endpoints, SSR HTML JSON hydration parsing, fallback mirror scrapers, and session management.
 3. [**03. Ad Components & Telemetry Inventory**](guide/03_AD_COMPONENTS_AND_TELEMETRY_INVENTORY.md): Full catalog of all 28 third-party ad networks and trackers identified in commercial utilities, with the complete elimination and privacy architecture.
-4. [**04. Any DL Architecture & Custom Branding**](guide/04_ANY_DL_CLONE_ARCHITECTURE_AND_BRANDING.md): Technical design and architectural specification for Any DL: custom vector branding, developer attribution, Material 3 design system, and modern Kotlin + Jetpack Compose stack.
+4. [**04. Any DL Architecture & Custom Branding**](guide/04_ANY_DL_ARCHITECTURE_AND_BRANDING.md): Technical design and architectural specification for Any DL: custom vector branding, developer attribution, Material 3 design system, and modern Kotlin + Jetpack Compose stack.
 5. [**05. Development Roadmap**](guide/05_REPLICATION_AND_DEVELOPMENT_ROADMAP.md): Phased plan for implementing the application from scratch across 6 development phases, including directory tree and testing guidelines.
 6. [**06. Instagram Download Protocol Spec**](guide/06_INSTAGRAM_DOWNLOAD_SPEC.md): Direct GraphQL endpoints, shortcode conversion, carousels, stories, highlights, and audio stream extraction.
 7. [**07. X (Twitter) Download Protocol Spec**](guide/07_X_TWITTER_DOWNLOAD_SPEC.md): Syndication CDN API protocol (`cdn.syndication.twimg.com/tweet-result`), adaptive bitrate MP4 variant selection, and original image URL parsing.
 8. [**08. Facebook Download Protocol Spec**](guide/08_FACEBOOK_DOWNLOAD_SPEC.md): Short link redirection handling, SSR progressive MP4 stream extraction (`browser_native_hd_url`), and mobile fallback.
 9. [**09. Threads Download Protocol Spec**](guide/09_THREADS_DOWNLOAD_SPEC.md): Meta Threads GraphQL web queries, SSR hydration parsing, and multi-image carousel extraction.
-10. [**10. Google Play Store Readiness Guide**](guide/10_GOOGLE_PLAY_STORE_READINESS_GUIDE.md): Complete Play Console submission playbook: metadata copywriting, Data Safety questionnaire answers, Advertising ID removal, and signed App Bundle (`.aab`) generation.
+10. [**10. Reddit Download Protocol Spec**](guide/10_REDDIT_DOWNLOAD_SPEC.md): Direct JSON API parsing, progressive v.redd.it MP4 extraction, multi-image galleries, and OpenGraph SSR fallback.
+11. [**11. Google Play Store Readiness Guide**](guide/11_GOOGLE_PLAY_STORE_READINESS_GUIDE.md): Complete Play Console submission playbook: metadata copywriting, Data Safety questionnaire answers, Advertising ID removal, and signed App Bundle (`.aab`) generation.
 
 ---
 

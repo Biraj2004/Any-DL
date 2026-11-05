@@ -1,4 +1,4 @@
-# 11. Reddit Media Download Protocol Specification
+# 10. Reddit Media Download Protocol Specification
 
 Reddit hosts user-submitted media across various subreddits and formats, including native video posts (`v.redd.it`), multi-image photo galleries, and single-image posts.
 

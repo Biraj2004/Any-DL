@@ -1,5 +1,6 @@
 package com.anydl.app.data.extractor
 
+import androidx.core.text.HtmlCompat
 import com.anydl.app.core.model.MediaItem
 import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.model.Platform
@@ -27,7 +28,7 @@ class TwitterXExtractor : MediaExtractor {
             return@withContext Result.failure(IllegalArgumentException("Could not extract Tweet ID from: $url"))
         }
 
-        // Strategy 1: High-Speed Syndication CDN API
+        // Strategy 1: High-Speed Syndication CDN API with calculated token
         val syndicationResult = extractViaSyndication(tweetId, resolvedUrl)
         if (syndicationResult.isSuccess) {
             return@withContext syndicationResult
@@ -62,9 +63,52 @@ class TwitterXExtractor : MediaExtractor {
         }
     }
 
+    private fun calculateSyndicationToken(id: String): String {
+        return try {
+            val num = id.toDoubleOrNull() ?: return "x"
+            val n = (num / 1e15) * Math.PI
+            val chars = "0123456789abcdefghijklmnopqrstuvwxyz"
+            val sb = StringBuilder()
+            var intPart = n.toLong()
+            var fracPart = n - intPart
+            if (intPart > 0) {
+                val intChars = mutableListOf<Char>()
+                var temp = intPart
+                while (temp > 0) {
+                    intChars.add(chars[(temp % 36).toInt()])
+                    temp /= 36
+                }
+                intChars.reverse()
+                for (c in intChars) if (c != '0') sb.append(c)
+            }
+            for (i in 0 until 12) {
+                fracPart *= 36
+                val digit = fracPart.toInt()
+                if (digit in chars.indices) {
+                    val c = chars[digit]
+                    if (c != '0') sb.append(c)
+                }
+                fracPart -= digit
+            }
+            val token = sb.toString()
+            if (token.isNotBlank()) token else "x"
+        } catch (_: Exception) {
+            "x"
+        }
+    }
+
+    private fun decodeHtml(text: String): String {
+        return try {
+            HtmlCompat.fromHtml(text, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+        } catch (_: Exception) {
+            text.trim()
+        }
+    }
+
     private fun extractViaSyndication(tweetId: String, originalUrl: String): Result<PostMetadata> {
         try {
-            val endpoint = "https://cdn.syndication.twimg.com/tweet-result?id=$tweetId&lang=en"
+            val token = calculateSyndicationToken(tweetId)
+            val endpoint = "https://cdn.syndication.twimg.com/tweet-result?id=$tweetId&lang=en&token=$token"
             val request = Request.Builder()
                 .url(endpoint)
                 .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
@@ -77,9 +121,10 @@ class TwitterXExtractor : MediaExtractor {
                 val body = response.body?.string() ?: return Result.failure(Exception("Empty body"))
 
                 val json = JSONObject(body)
-                val text = json.optString("text", "")
+                val rawText = json.optString("text", "")
+                val text = decodeHtml(rawText)
                 val user = json.optJSONObject("user")
-                val authorName = user?.optString("name", "X User") ?: "X User"
+                val authorName = decodeHtml(user?.optString("name", "X User") ?: "X User")
                 val authorHandle = user?.optString("screen_name", "") ?: ""
                 val authorAvatar = user?.optString("profile_image_url_https")
 
@@ -124,7 +169,9 @@ class TwitterXExtractor : MediaExtractor {
                                 )
                             }
                         } else if (typeStr == "photo") {
-                            val origUrl = "${previewUrl.substringBefore("?")}?format=jpg&name=orig"
+                            val base = previewUrl.substringBefore("?")
+                            val ext = if (base.endsWith(".png", ignoreCase = true)) "png" else "jpg"
+                            val origUrl = "$base?format=$ext&name=orig"
                             mediaList.add(
                                 MediaItem(
                                     id = "${tweetId}_photo_$i",
@@ -162,7 +209,7 @@ class TwitterXExtractor : MediaExtractor {
 
     private fun extractViaFxTwitter(tweetId: String, originalUrl: String): Result<PostMetadata> {
         try {
-            val endpoint = "https://api.fxtwitter.com/status/$tweetId"
+            val endpoint = "https://api.fxtwitter.com/i/status/$tweetId"
             val request = Request.Builder()
                 .url(endpoint)
                 .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
@@ -175,9 +222,9 @@ class TwitterXExtractor : MediaExtractor {
 
                 val json = JSONObject(body)
                 val tweet = json.optJSONObject("tweet") ?: return Result.failure(Exception("No tweet in response"))
-                val text = tweet.optString("text", "")
+                val text = decodeHtml(tweet.optString("text", ""))
                 val author = tweet.optJSONObject("author")
-                val authorName = author?.optString("name", "X User") ?: "X User"
+                val authorName = decodeHtml(author?.optString("name", "X User") ?: "X User")
                 val authorHandle = author?.optString("screen_name", "") ?: ""
                 val authorAvatar = author?.optString("avatar_url")
 
@@ -210,7 +257,9 @@ class TwitterXExtractor : MediaExtractor {
                         val photoObj = photos.getJSONObject(i)
                         val pUrl = photoObj.optString("url")
                         if (pUrl.isNotBlank()) {
-                            val origUrl = "${pUrl.substringBefore("?")}?format=jpg&name=orig"
+                            val base = pUrl.substringBefore("?")
+                            val ext = if (base.endsWith(".png", ignoreCase = true)) "png" else "jpg"
+                            val origUrl = "$base?format=$ext&name=orig"
                             mediaList.add(
                                 MediaItem(
                                     id = "${tweetId}_photo_$i",

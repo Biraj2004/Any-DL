@@ -96,8 +96,8 @@ Any DL/
 ├── PRIVACY_POLICY.md                   # Google Play-compliant zero-data collection policy
 ├── TERMS_AND_CONDITIONS.md             # Terms of service and personal archival regulations
 ├── APK Release/                        # Root destination folder for production binaries
-│   ├── AnyDL-v1.0.2-release.apk        # Release standalone APK
-│   └── AnyDL-v1.0.2-release.aab        # Google Play App Bundle
+│   ├── AnyDL-v1.0.3-release.apk        # Release standalone APK
+│   └── AnyDL-v1.0.3-release.aab        # Google Play App Bundle
 ├── assets/                             # Brand assets and marketing collateral
 │   ├── app_icon.svg                    # Vector app brand mark
 │   ├── icon_512.png                    # 512x512 Google Play launcher icon
@@ -108,13 +108,14 @@ Any DL/
 │   ├── 01_APK_REVERSE_ENGINEERING_FINDINGS.md
 │   ├── 02_CORE_WORKFLOW_AND_DOWNLOAD_ENGINE.md
 │   ├── 03_AD_COMPONENTS_AND_TELEMETRY_INVENTORY.md
-│   ├── 04_ANY_DL_CLONE_ARCHITECTURE_AND_BRANDING.md
+│   ├── 04_ANY_DL_ARCHITECTURE_AND_BRANDING.md
 │   ├── 05_REPLICATION_AND_DEVELOPMENT_ROADMAP.md
 │   ├── 06_INSTAGRAM_DOWNLOAD_SPEC.md
 │   ├── 07_X_TWITTER_DOWNLOAD_SPEC.md
 │   ├── 08_FACEBOOK_DOWNLOAD_SPEC.md
 │   ├── 09_THREADS_DOWNLOAD_SPEC.md
-│   ├── 10_GOOGLE_PLAY_STORE_READINESS_GUIDE.md
+│   ├── 10_REDDIT_DOWNLOAD_SPEC.md
+│   ├── 11_GOOGLE_PLAY_STORE_READINESS_GUIDE.md
 │   └── README.md
 └── app/                                # Android Application Module
     ├── build.gradle.kts                # Application dependencies, R8 rules, and copy task
