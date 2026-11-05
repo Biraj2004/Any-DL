@@ -595,6 +595,16 @@ private fun ShareOverlayContent(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            if (hasAudio) {
+                                ConfigChip(
+                                    label = "Audio (MP3)",
+                                    icon = Icons.Default.Audiotrack,
+                                    isSelected = selectedType == ConfigDownloadType.AUDIO,
+                                    onClick = { selectedType = ConfigDownloadType.AUDIO },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
                             if (hasVideo) {
                                 ConfigChip(
                                     label = "Video (MP4)",
@@ -612,23 +622,13 @@ private fun ShareOverlayContent(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-
-                            if (hasAudio) {
-                                ConfigChip(
-                                    label = "Audio (MP3)",
-                                    icon = Icons.Default.Audiotrack,
-                                    isSelected = selectedType == ConfigDownloadType.AUDIO,
-                                    onClick = { selectedType = ConfigDownloadType.AUDIO },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                // Format preference section: Default Original Quality / Highest
+                // Format preference section: Default Original Quality / Highest (Right-most)
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Format preference",
@@ -656,10 +656,10 @@ private fun ShareOverlayContent(
                             ConfigDownloadType.VIDEO -> {
                                 if (hasVideo) {
                                     ConfigChip(
-                                        label = "Original Quality",
-                                        icon = Icons.Default.HighQuality,
-                                        isSelected = selectedQuality == "Original",
-                                        onClick = { selectedQuality = "Original" },
+                                        label = "720p HD",
+                                        icon = null,
+                                        isSelected = selectedQuality == "720p",
+                                        onClick = { selectedQuality = "720p" },
                                         modifier = Modifier.weight(1f)
                                     )
 
@@ -672,10 +672,10 @@ private fun ShareOverlayContent(
                                     )
 
                                     ConfigChip(
-                                        label = "720p HD",
-                                        icon = null,
-                                        isSelected = selectedQuality == "720p",
-                                        onClick = { selectedQuality = "720p" },
+                                        label = "Original Quality",
+                                        icon = Icons.Default.HighQuality,
+                                        isSelected = selectedQuality == "Original",
+                                        onClick = { selectedQuality = "Original" },
                                         modifier = Modifier.weight(1f)
                                     )
                                 } else {

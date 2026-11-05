@@ -393,7 +393,7 @@ fun MediaPreviewCard(
                     }
                 }
 
-                // Format selector chips for videos (Seal-inspired format preference)
+                // Format selector chips for videos (default selected option placed at right-most)
                 if (isVideo && onDownloadAudioOnly != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
@@ -401,12 +401,12 @@ fun MediaPreviewCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
-                            selected = selectedDownloadType == SelectedDownloadType.VIDEO,
-                            onClick = { selectedDownloadType = SelectedDownloadType.VIDEO },
-                            label = { Text("Video (HD MP4)") },
+                            selected = selectedDownloadType == SelectedDownloadType.AUDIO,
+                            onClick = { selectedDownloadType = SelectedDownloadType.AUDIO },
+                            label = { Text("Audio (MP3)") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.PlayArrow,
+                                    imageVector = Icons.Default.MusicNote,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -418,12 +418,12 @@ fun MediaPreviewCard(
                         )
 
                         FilterChip(
-                            selected = selectedDownloadType == SelectedDownloadType.AUDIO,
-                            onClick = { selectedDownloadType = SelectedDownloadType.AUDIO },
-                            label = { Text("Audio (MP3)") },
+                            selected = selectedDownloadType == SelectedDownloadType.VIDEO,
+                            onClick = { selectedDownloadType = SelectedDownloadType.VIDEO },
+                            label = { Text("Video (HD MP4)") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.MusicNote,
+                                    imageVector = Icons.Default.PlayArrow,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Any DL</string>
     <string name="app_tagline">5-in-1 Social Media Downloader</string>
-    <string name="app_version">1.0.0</string>
+    <string name="app_version">1.0.3</string>
     <string name="developer_attribution">Developed by Biraj • Any DL Studio</string>
     <string name="developer_note">Designed from the ground up as a fast, clean, and 100% ad-free media utility.</string>
 
