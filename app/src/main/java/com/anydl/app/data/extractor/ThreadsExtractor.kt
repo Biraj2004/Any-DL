@@ -1,5 +1,6 @@
 package com.anydl.app.data.extractor
 
+import androidx.core.text.HtmlCompat
 import com.anydl.app.core.model.MediaItem
 import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.model.Platform
@@ -8,6 +9,7 @@ import com.anydl.app.core.network.NetworkClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 class ThreadsExtractor : MediaExtractor {
@@ -21,20 +23,25 @@ class ThreadsExtractor : MediaExtractor {
     override suspend fun extract(url: String, cookieHeader: String?): Result<PostMetadata> = withContext(Dispatchers.IO) {
         val canonicalUrl = resolveCanonicalUrl(url)
         val identifier = PlatformClassifier.extractShortcodeOrId(canonicalUrl, Platform.THREADS)
+            ?: PlatformClassifier.extractShortcodeOrId(url, Platform.THREADS)
             ?: return@withContext Result.failure(IllegalArgumentException("Could not extract Threads post identifier from: $url"))
 
-        val endpoint = if (canonicalUrl.contains("/t/")) canonicalUrl else "https://www.threads.net/t/$identifier"
-
-        // Attempt 1: Threads Crawler UA
-        val crawlerResult = fetchAndParse(endpoint, identifier, canonicalUrl, CRAWLER_UA, cookieHeader)
-        if (crawlerResult.isSuccess) {
-            return@withContext crawlerResult
+        val endpoint = if (canonicalUrl.contains("/post/") || canonicalUrl.contains("/t/")) {
+            canonicalUrl
+        } else {
+            "https://www.threads.net/t/$identifier"
         }
 
-        // Attempt 2: Desktop User-Agent Fallback
+        // Attempt 1: Desktop User-Agent (Meta yields complete hydration scripts with video_versions)
         val desktopResult = fetchAndParse(endpoint, identifier, canonicalUrl, NetworkClient.USER_AGENT_DESKTOP, cookieHeader)
         if (desktopResult.isSuccess) {
             return@withContext desktopResult
+        }
+
+        // Attempt 2: Threads Crawler UA
+        val crawlerResult = fetchAndParse(endpoint, identifier, canonicalUrl, CRAWLER_UA, cookieHeader)
+        if (crawlerResult.isSuccess) {
+            return@withContext crawlerResult
         }
 
         return@withContext Result.failure(Exception("Failed to extract media from Threads post. Post may be private or deleted."))
@@ -64,13 +71,13 @@ class ThreadsExtractor : MediaExtractor {
                 if (!response.isSuccessful) return Result.failure(Exception("HTTP ${response.code}"))
                 val html = response.body?.string() ?: return Result.failure(Exception("Empty HTML body"))
 
-                // Method A: Check embedded JSON in script tag
-                val jsonRegex = Regex("""<script\s+type="application/json"\s+data-sjs>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
-                val matches = jsonRegex.findAll(html)
+                // Method A: Check embedded JSON in script tags (supports modern Relay __bbox and legacy data-sjs)
+                val scriptRegex = Regex("""<script[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
+                val matches = scriptRegex.findAll(html)
 
                 for (match in matches) {
                     val content = match.groupValues[1]
-                    if (content.contains("thread_items") || content.contains("video_versions") || content.contains("carousel_media")) {
+                    if (content.contains("video_versions") || content.contains("carousel_media") || content.contains("image_versions2")) {
                         try {
                             val parsed = parseThreadsJson(JSONObject(content), identifier, originalUrl)
                             if (parsed != null && parsed.mediaItems.isNotEmpty()) {
@@ -80,7 +87,15 @@ class ThreadsExtractor : MediaExtractor {
                     }
                 }
 
-                // Method B: OpenGraph fallback with bidirectional attribute matching
+                // Method B: Regex progressive stream scanning for MP4 candidates in HTML
+                val mp4Pattern = Regex("""https?:\\/\\/[^\s"\'<>]+\.mp4[^\s"\'<>]*""")
+                val rawMp4s = mp4Pattern.findAll(html).map { cleanEscapedUrl(it.value) }.distinct().toList()
+                val progressiveMp4s = rawMp4s.filter {
+                    (it.contains("xpv_progressive") || it.contains("vencode_tag=xpv_progressive") || !it.contains("bytestart")) &&
+                            it.contains(".mp4")
+                }
+
+                // Method C: OpenGraph metadata extraction
                 val ogVideoRegex = Regex("""<meta\s+(?:property="og:video(?::secure_url)?"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:video(?::secure_url)?")""")
                 val ogImageRegex = Regex("""<meta\s+(?:property="og:image(?::secure_url)?"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:image(?::secure_url)?")""")
                 val ogTitleRegex = Regex("""<meta\s+(?:property="og:title"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:title")""")
@@ -95,20 +110,23 @@ class ThreadsExtractor : MediaExtractor {
                     ?: ogImageMatch?.groupValues?.getOrNull(2))?.let { cleanEscapedUrl(it) }
 
                 val ogTitleMatch = ogTitleRegex.find(html)
-                val ogTitle = ogTitleMatch?.groupValues?.getOrNull(1)?.ifBlank { null }
+                val rawTitle = ogTitleMatch?.groupValues?.getOrNull(1)?.ifBlank { null }
                     ?: ogTitleMatch?.groupValues?.getOrNull(2) ?: "Threads Post"
+                val cleanTitle = decodeHtml(rawTitle.substringBefore(" on Threads").removePrefix("@").trim())
 
                 val ogDescMatch = ogDescRegex.find(html)
-                val ogDesc = ogDescMatch?.groupValues?.getOrNull(1)?.ifBlank { null }
+                val rawDesc = ogDescMatch?.groupValues?.getOrNull(1)?.ifBlank { null }
                     ?: ogDescMatch?.groupValues?.getOrNull(2) ?: ""
+                val cleanDesc = decodeHtml(rawDesc)
 
-                if (ogVideo != null || ogImage != null) {
+                val bestVideo = progressiveMp4s.firstOrNull() ?: ogVideo
+                if (bestVideo != null || ogImage != null) {
                     val items = mutableListOf<MediaItem>()
-                    if (ogVideo != null) {
+                    if (bestVideo != null) {
                         items.add(
                             MediaItem(
                                 id = "threads_vid_$identifier",
-                                downloadUrl = ogVideo,
+                                downloadUrl = bestVideo,
                                 previewUrl = ogImage,
                                 type = MediaType.VIDEO,
                                 qualityLabel = "HD Video"
@@ -131,9 +149,9 @@ class ThreadsExtractor : MediaExtractor {
                             id = identifier,
                             platform = Platform.THREADS,
                             originalUrl = originalUrl,
-                            authorName = ogTitle.removePrefix("@").trim(),
-                            authorHandle = ogTitle.removePrefix("@").trim(),
-                            caption = ogDesc,
+                            authorName = cleanTitle.ifBlank { "threads_user" },
+                            authorHandle = cleanTitle.ifBlank { "threads_user" },
+                            caption = cleanDesc,
                             mediaItems = items
                         )
                     )
@@ -147,18 +165,15 @@ class ThreadsExtractor : MediaExtractor {
     }
 
     private fun parseThreadsJson(root: JSONObject, identifier: String, url: String): PostMetadata? {
-        val data = root.optJSONObject("data") ?: return null
-        val threadItems = data.optJSONObject("data")
-            ?.optJSONObject("containing_thread")
-            ?.optJSONArray("thread_items") ?: return null
+        val post = findPostObject(root) ?: return null
 
-        if (threadItems.length() == 0) return null
-        val firstItem = threadItems.getJSONObject(0)
-        val post = firstItem.optJSONObject("post") ?: return null
+        val rawCaption = post.optJSONObject("caption")?.optString("text")
+            ?: post.optString("caption", "")
+        val caption = decodeHtml(rawCaption)
 
-        val caption = post.optJSONObject("caption")?.optString("text") ?: ""
         val user = post.optJSONObject("user")
-        val username = user?.optString("username") ?: "threads_user"
+        val rawUsername = user?.optString("username") ?: "threads_user"
+        val username = decodeHtml(rawUsername)
         val avatar = user?.optString("profile_pic_url")
 
         val mediaList = mutableListOf<MediaItem>()
@@ -172,9 +187,10 @@ class ThreadsExtractor : MediaExtractor {
                 val v = videoVersions.getJSONObject(i)
                 val w = v.optInt("width", 0)
                 val h = v.optInt("height", 0)
-                if (w * h > maxRes) {
+                val vUrl = v.optString("url")
+                if (vUrl.isNotBlank() && (w * h >= maxRes || bestVideoUrl == null)) {
                     maxRes = w * h
-                    bestVideoUrl = v.optString("url")
+                    bestVideoUrl = vUrl
                 }
             }
             if (bestVideoUrl != null) {
@@ -263,11 +279,33 @@ class ThreadsExtractor : MediaExtractor {
         )
     }
 
+    private fun findPostObject(obj: Any?): JSONObject? {
+        if (obj is JSONObject) {
+            if (obj.has("video_versions") || obj.has("carousel_media") || (obj.has("image_versions2") && obj.has("user"))) {
+                return obj
+            }
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val child = obj.opt(key)
+                val res = findPostObject(child)
+                if (res != null) return res
+            }
+        } else if (obj is JSONArray) {
+            for (i in 0 until obj.length()) {
+                val child = obj.opt(i)
+                val res = findPostObject(child)
+                if (res != null) return res
+            }
+        }
+        return null
+    }
+
     private fun resolveCanonicalUrl(rawUrl: String): String {
         return try {
             val request = Request.Builder()
                 .url(rawUrl)
-                .header("User-Agent", CRAWLER_UA)
+                .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
                 .build()
             NetworkClient.client.newCall(request).execute().use { response ->
                 val destination = response.request.url.toString()
@@ -289,6 +327,19 @@ class ThreadsExtractor : MediaExtractor {
         if (clean.contains("<")) clean = clean.substringBefore("<")
         if (clean.contains("&quot;")) clean = clean.substringBefore("&quot;")
         if (clean.contains("\"")) clean = clean.substringBefore("\"")
-        return clean.trim()
+        return clean.trim().trimEnd('\\')
+    }
+
+    private fun decodeHtml(text: String): String {
+        return try {
+            HtmlCompat.fromHtml(text, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+        } catch (_: Exception) {
+            text.replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .trim()
+        }
     }
 }

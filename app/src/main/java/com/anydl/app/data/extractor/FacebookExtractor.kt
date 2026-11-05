@@ -1,5 +1,6 @@
 package com.anydl.app.data.extractor
 
+import androidx.core.text.HtmlCompat
 import com.anydl.app.core.model.MediaItem
 import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.model.Platform
@@ -20,16 +21,16 @@ class FacebookExtractor : MediaExtractor {
     override suspend fun extract(url: String, cookieHeader: String?): Result<PostMetadata> = withContext(Dispatchers.IO) {
         val canonicalUrl = resolveCanonicalUrl(url)
 
-        // Attempt 1: Facebook Crawler UA
-        val crawlerResult = fetchAndParse(canonicalUrl, CRAWLER_UA, cookieHeader)
-        if (crawlerResult.isSuccess) {
-            return@withContext crawlerResult
-        }
-
-        // Attempt 2: Desktop User-Agent Fallback
+        // Attempt 1: Desktop User-Agent (produces HD and SD progressive streams in SSR scripts)
         val desktopResult = fetchAndParse(canonicalUrl, NetworkClient.USER_AGENT_DESKTOP, cookieHeader)
         if (desktopResult.isSuccess) {
             return@withContext desktopResult
+        }
+
+        // Attempt 2: Facebook Crawler UA Fallback
+        val crawlerResult = fetchAndParse(canonicalUrl, CRAWLER_UA, cookieHeader)
+        if (crawlerResult.isSuccess) {
+            return@withContext crawlerResult
         }
 
         return@withContext Result.failure(Exception("Could not extract media from Facebook link. The post may be private or restricted."))
@@ -55,10 +56,10 @@ class FacebookExtractor : MediaExtractor {
                 if (!response.isSuccessful) return Result.failure(Exception("HTTP ${response.code}"))
                 val html = response.body?.string() ?: return Result.failure(Exception("Empty HTML body"))
 
-                // 1. Search HD progressive stream candidates
+                // 1. Search HD progressive stream candidates with escaped quote support
                 val hdPatterns = listOf(
-                    Regex(""""(?:playable_url_quality_hd|browser_native_hd_url)":\s*"([^"]+)""""),
-                    Regex(""""(?:hd_src|hd_src_no_ratelimit)":\s*"([^"]+)"""")
+                    Regex("""[\\"]*(?:browser_native_hd_url|playable_url_quality_hd)[\\"]*\s*:\s*[\\"]*(https?:(?:\\/\\/|//)[^"'\\s<>]+?)[\\"]*(?:,|\}|\]|$)"""),
+                    Regex("""[\\"]*(?:hd_src|hd_src_no_ratelimit)[\\"]*\s*:\s*[\\"]*(https?:(?:\\/\\/|//)[^"'\\s<>]+?)[\\"]*(?:,|\}|\]|$)""")
                 )
                 var hdUrl: String? = null
                 for (p in hdPatterns) {
@@ -69,10 +70,10 @@ class FacebookExtractor : MediaExtractor {
                     }
                 }
 
-                // 2. Search SD progressive stream candidates
+                // 2. Search SD progressive stream candidates with escaped quote support
                 val sdPatterns = listOf(
-                    Regex(""""(?:playable_url|browser_native_sd_url)":\s*"([^"]+)""""),
-                    Regex(""""(?:sd_src|sd_src_no_ratelimit)":\s*"([^"]+)"""")
+                    Regex("""[\\"]*(?:browser_native_sd_url|playable_url)[\\"]*\s*:\s*[\\"]*(https?:(?:\\/\\/|//)[^"'\\s<>]+?)[\\"]*(?:,|\}|\]|$)"""),
+                    Regex("""[\\"]*(?:sd_src|sd_src_no_ratelimit)[\\"]*\s*:\s*[\\"]*(https?:(?:\\/\\/|//)[^"'\\s<>]+?)[\\"]*(?:,|\}|\]|$)""")
                 )
                 var sdUrl: String? = null
                 for (p in sdPatterns) {
@@ -83,21 +84,29 @@ class FacebookExtractor : MediaExtractor {
                     }
                 }
 
-                // 3. OpenGraph video fallback
+                // 3. Fallback: Search all direct mp4 URLs embedded in HTML scripts
+                var directMp4Url: String? = null
+                if (hdUrl == null && sdUrl == null) {
+                    val mp4Pattern = Regex("""https?:\\/\\/[^\s"\'<>]+\.mp4[^\s"\'<>]*""")
+                    val matches = mp4Pattern.findAll(html).map { cleanEscapedUrl(it.value) }.distinct().toList()
+                    directMp4Url = matches.firstOrNull { it.contains("video.") || it.contains("fbcdn.net") }
+                }
+
+                // 4. OpenGraph video fallback
                 val ogVideoRegex = Regex("""<meta\s+(?:property="og:video(?::secure_url)?"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:video(?::secure_url)?")""")
                 val ogVideoMatch = ogVideoRegex.find(html)
                 val ogVideo = (ogVideoMatch?.groupValues?.getOrNull(1)?.ifBlank { null }
                     ?: ogVideoMatch?.groupValues?.getOrNull(2))?.let { cleanEscapedUrl(it) }
 
-                // 4. Thumbnail image
-                val thumbRegex = Regex(""""(?:preferred_thumbnail":\{"image":\{"uri"|video_thumbnail):\s*"([^"]+)"""")
+                // 5. Thumbnail image
+                val thumbRegex = Regex("""[\\"]*(?:preferred_thumbnail|video_thumbnail|image)[\\"]*\s*:\s*[\\"]*(https?:(?:\\/\\/|//)[^"'\\s<>]+?)[\\"]*""")
                 val ogImageRegex = Regex("""<meta\s+(?:property="og:image(?::secure_url)?"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:image(?::secure_url)?")""")
                 val thumbMatch = thumbRegex.find(html)?.groupValues?.get(1)
                 val ogImageMatch = ogImageRegex.find(html)
                 val ogImage = (thumbMatch ?: ogImageMatch?.groupValues?.getOrNull(1)?.ifBlank { null }
                     ?: ogImageMatch?.groupValues?.getOrNull(2))?.let { cleanEscapedUrl(it) }
 
-                // 5. Title & Caption
+                // 6. Title, Author & Caption Parsing with HTML entity decoding
                 val ogTitleRegex = Regex("""<meta\s+(?:property="og:title"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:title")""")
                 val ogDescRegex = Regex("""<meta\s+(?:property="og:description"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:description")""")
                 val titleMatch = ogTitleRegex.find(html)
@@ -106,12 +115,28 @@ class FacebookExtractor : MediaExtractor {
                 val cleanTitle = rawTitle.replace(" | Facebook", "").replace(" - Facebook", "").trim()
 
                 val descMatch = ogDescRegex.find(html)
-                val caption = descMatch?.groupValues?.getOrNull(1)?.ifBlank { null }
-                    ?: descMatch?.groupValues?.getOrNull(2) ?: cleanTitle
+                val rawDesc = descMatch?.groupValues?.getOrNull(1)?.ifBlank { null }
+                    ?: descMatch?.groupValues?.getOrNull(2) ?: ""
 
-                val finalVideoUrl = hdUrl ?: sdUrl ?: ogVideo
+                // Facebook Reels structure: [Views / Reactions] | [Caption] | [Author Name]
+                val titleParts = cleanTitle.split("|").map { decodeHtml(it) }.filter { it.isNotBlank() }
+                val (authorName, captionText) = when {
+                    titleParts.size >= 3 -> {
+                        Pair(titleParts.last(), titleParts[1])
+                    }
+                    titleParts.size == 2 -> {
+                        Pair(titleParts[1], titleParts[0])
+                    }
+                    else -> {
+                        val singleTitle = titleParts.firstOrNull() ?: "Facebook User"
+                        val singleDesc = if (rawDesc.isNotBlank()) decodeHtml(rawDesc) else singleTitle
+                        Pair(singleTitle, singleDesc)
+                    }
+                }
+
+                val finalVideoUrl = hdUrl ?: sdUrl ?: directMp4Url ?: ogVideo
                 if (finalVideoUrl != null && !finalVideoUrl.contains("<BaseURL>")) {
-                    val isHd = hdUrl != null
+                    val isHd = hdUrl != null || (directMp4Url != null)
                     val mediaList = listOf(
                         MediaItem(
                             id = "fb_${System.currentTimeMillis()}",
@@ -127,10 +152,10 @@ class FacebookExtractor : MediaExtractor {
                             id = "fb_${System.currentTimeMillis()}",
                             platform = Platform.FACEBOOK,
                             originalUrl = url,
-                            authorName = cleanTitle.substringBefore("|").trim().ifBlank { "Facebook User" },
+                            authorName = authorName.ifBlank { "Facebook User" },
                             authorHandle = "facebook",
                             authorAvatarUrl = ogImage,
-                            caption = caption,
+                            caption = captionText,
                             mediaItems = mediaList
                         )
                     )
@@ -150,19 +175,19 @@ class FacebookExtractor : MediaExtractor {
 
                     return Result.success(
                         PostMetadata(
-                            id = "fb_post_${System.currentTimeMillis()}",
+                            id = "fb_img_${System.currentTimeMillis()}",
                             platform = Platform.FACEBOOK,
                             originalUrl = url,
-                            authorName = cleanTitle.substringBefore("|").trim().ifBlank { "Facebook User" },
+                            authorName = authorName.ifBlank { "Facebook User" },
                             authorHandle = "facebook",
                             authorAvatarUrl = ogImage,
-                            caption = caption,
+                            caption = captionText,
                             mediaItems = photoList
                         )
                     )
                 }
 
-                return Result.failure(Exception("No media found in Facebook response"))
+                return Result.failure(Exception("Failed to find downloadable video or image stream in Facebook response."))
             }
         } catch (e: Exception) {
             return Result.failure(e)
@@ -173,7 +198,7 @@ class FacebookExtractor : MediaExtractor {
         return try {
             val request = Request.Builder()
                 .url(rawUrl)
-                .header("User-Agent", CRAWLER_UA)
+                .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
                 .build()
             NetworkClient.client.newCall(request).execute().use { response ->
                 val destination = response.request.url.toString()
@@ -191,11 +216,23 @@ class FacebookExtractor : MediaExtractor {
             .replace("\\u003D", "=")
             .replace("&amp;", "&")
 
-        // Cut off trailing XML or HTML tags
         if (clean.contains("\\u003C")) clean = clean.substringBefore("\\u003C")
         if (clean.contains("<")) clean = clean.substringBefore("<")
         if (clean.contains("&quot;")) clean = clean.substringBefore("&quot;")
         if (clean.contains("\"")) clean = clean.substringBefore("\"")
-        return clean.trim()
+        return clean.trim().trimEnd('\\')
+    }
+
+    private fun decodeHtml(text: String): String {
+        return try {
+            HtmlCompat.fromHtml(text, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+        } catch (_: Exception) {
+            text.replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .trim()
+        }
     }
 }

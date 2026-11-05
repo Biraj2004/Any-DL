@@ -1,6 +1,6 @@
-# Any DL -- Technical Analysis & 4-in-1 Architecture Guide
+# Any DL -- Technical Analysis & 5-in-1 Architecture Guide
 
-This directory contains the engineering documentation, protocol specifications, and architectural blueprints for developing **Any DL**, an ad-free 4-in-1 media downloader (Instagram, X/Twitter, Facebook, Threads) attributed to Biraj.
+This directory contains the engineering documentation, protocol specifications, and architectural blueprints for developing **Any DL**, an ad-free 5-in-1 media downloader (Instagram, X/Twitter, Facebook, Threads, Reddit) attributed to Biraj.
 
 ## Master Documentation Index
 
@@ -13,13 +13,14 @@ This directory contains the engineering documentation, protocol specifications, 
 | **[04. Any DL Architecture & Custom Branding](04_ANY_DL_CLONE_ARCHITECTURE_AND_BRANDING.md)** | Technical design and architectural specification for Any DL: custom vector branding, developer attribution, Material 3 design system, and modern Kotlin + Jetpack Compose stack. |
 | **[05. Development Roadmap](05_REPLICATION_AND_DEVELOPMENT_ROADMAP.md)** | Phased plan for implementing the application from scratch across 6 development phases, including directory tree and testing guidelines. |
 
-### Part II: 4-in-1 Download Protocol Specifications
+### Part II: 5-in-1 Download Protocol Specifications
 | Document | Description |
 | :--- | :--- |
 | **[06. Instagram Download Protocol Spec](06_INSTAGRAM_DOWNLOAD_SPEC.md)** | Protocol specification for Instagram: GraphQL web queries, shortcode conversion, carousels, stories, highlights, and audio stream extraction. |
 | **[07. X.com (Twitter) Download Protocol Spec](07_X_TWITTER_DOWNLOAD_SPEC.md)** | Protocol specification for X.com: Syndication CDN API (`cdn.syndication.twimg.com`), best-bitrate MP4 selection algorithm, original image downloads, and Guest Token fallback. |
 | **[08. Facebook Download Protocol Spec](08_FACEBOOK_DOWNLOAD_SPEC.md)** | Protocol specification for Facebook: Short link redirection handling, SSR progressive MP4 stream extraction (`browser_native_hd_url`, `playable_url_quality_hd`), and mobile fallback. |
 | **[09. Threads Download Protocol Spec](09_THREADS_DOWNLOAD_SPEC.md)** | Protocol specification for Threads: Threads GraphQL queries, SSR hydration JSON parsing, multi-image carousel extraction, and progressive video matching. |
+| **[11. Reddit Download Protocol Spec](11_REDDIT_DOWNLOAD_SPEC.md)** | Protocol specification for Reddit: Direct JSON API parsing, progressive v.redd.it MP4 extraction, multi-image galleries, and OpenGraph SSR fallback. |
 
 ### Part III: Google Play Store Publication
 | Document | Description |

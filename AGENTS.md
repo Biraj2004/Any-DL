@@ -1,6 +1,6 @@
 # AGENTS.md: Developer & Agent Engineering Manual for Any DL
 
-**Application Name:** Any DL (Universal 4-in-1 Media Downloader)  
+**Application Name:** Any DL (Universal 5-in-1 Media Downloader)  
 **Package Identifier:** `com.anydl.app`  
 **Developer & Maintainer:** Biraj • Any DL Studio  
 **Target Environment:** Android 8.0+ to Latest Android (API 26+)  
@@ -11,11 +11,12 @@
 ## 1. Project Mission & Foundational Philosophy
 
 ### 1.1 What Any DL Is
-Any DL is an open, high-performance, ad-free 4-in-1 client-side media downloader for Android. It enables users to fetch and store public media from:
+Any DL is an open, high-performance, ad-free 5-in-1 client-side media downloader for Android. It enables users to fetch and store public media from:
 1. **Instagram** (Reels, Videos, Photos, Carousels, Audio tracks)
 2. **X.com / Twitter** (Progressive MP4 variants up to 1080p, original images)
 3. **Facebook** (High-Definition progressive MP4 streams)
 4. **Threads** (Video clips, multi-image posts)
+5. **Reddit** (v.redd.it progressive MP4 streams, multi-image galleries, direct images)
 
 ### 1.2 Why Any DL Exists
 Commercial downloader utilities distributed on app stores are heavily compromised by monetization bloat:
@@ -129,13 +130,14 @@ Any DL/
         │   │   ├── model/              # Domain models (Platform, MediaType, MediaItem)
         │   │   └── network/            # OkHttp singleton and network client
         │   ├── data/
-        │   │   ├── extractor/          # 4-in-1 Media Extractors
+        │   │   ├── extractor/          # 5-in-1 Media Extractors
         │   │   │   ├── PlatformClassifier.kt   # Regex platform router & shortcode extractor
         │   │   │   ├── MediaExtractor.kt       # Common extractor interface
         │   │   │   ├── InstagramExtractor.kt   # Meta crawler SSR & JSON stream extractor
         │   │   │   ├── TwitterXExtractor.kt    # X Syndication API parser
         │   │   │   ├── FacebookExtractor.kt    # Facebook SSR stream parser
         │   │   │   ├── ThreadsExtractor.kt     # Threads hydration parser
+        │   │   │   ├── RedditExtractor.kt      # Reddit JSON API & gallery parser
         │   │   │   └── UnifiedExtractorEngine.kt# Engine delegating to platform extractors
         │   │   └── repository/         # DownloadRepository managing WorkManager & Room
         │   ├── service/
@@ -188,6 +190,18 @@ Any DL/
    - Fetches public post URL with crawler headers.
    - Locates embedded SSR JSON hydration scripts containing `xdt_shortcode_media`.
    - Matches progressive video streams and carousel image candidates.
+
+### 5.5 Reddit Extraction (`RedditExtractor.kt`)
+1. **Shortcode & Post ID Isolation**: Extracts submission ID from permalinks (`/comments/{id}/...`, `/gallery/{id}`, `/s/{shareId}`).
+2. **Strategy 1: Direct JSON API**:
+   - Requests `https://www.reddit.com/by_id/t3_{id}.json?raw_json=1` with custom User-Agent.
+   - Extracts progressive videos from `media.reddit_video.fallback_url`.
+   - Extracts multi-image galleries from `gallery_data.items` matched with `media_metadata`.
+   - Extracts single images from `preview.images` or `url_overridden_by_dest`.
+3. **Strategy 2: Old Reddit JSON API**:
+   - Requests `https://old.reddit.com/r/{subreddit}/comments/{id}.json?raw_json=1` as unauthenticated fallback.
+4. **Strategy 3: OpenGraph & Shreddit Player SSR**:
+   - Parses OpenGraph video/image tags and `<shreddit-player>` elements from SSR HTML.
 
 ---
 

@@ -29,7 +29,8 @@ fun PlatformSelectorTabs(
         Platform.INSTAGRAM,
         Platform.TWITTER_X,
         Platform.FACEBOOK,
-        Platform.THREADS
+        Platform.THREADS,
+        Platform.REDDIT
     )
 
     LazyRow(

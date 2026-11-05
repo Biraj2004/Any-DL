@@ -453,7 +453,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "A clean, modern 4-in-1 media utility for Instagram, X (Twitter), Facebook, and Threads. Engineered with zero advertisements, zero background trackers, and complete user privacy.",
+                    text = "A clean, modern 5-in-1 media utility for Instagram, X (Twitter), Facebook, Threads, and Reddit. Engineered with zero advertisements, zero background trackers, and complete user privacy.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -476,7 +476,7 @@ fun SettingsScreen(
                                 "3. User Warranties\n" +
                                 "You warrant that you will not use this application to infringe intellectual property rights, circumvent digital rights management (DRM), distribute copyrighted material commercially, or harvest bulk data in violation of platform terms.\n\n" +
                                 "4. Third-Party Platforms\n" +
-                                "Any DL is an independent tool and is NOT affiliated with, sponsored by, or endorsed by Instagram, Meta Platforms, X Corp, Twitter, or Facebook. All trademarks belong to their respective owners.\n\n" +
+                                "Any DL is an independent tool and is NOT affiliated with, sponsored by, or endorsed by Instagram, Meta Platforms, X Corp, Twitter, Facebook, Threads, or Reddit. All trademarks belong to their respective owners.\n\n" +
                                 "5. YouTube Compliance\n" +
                                 "In compliance with Section 4.4 of the Google Play Developer Distribution Agreement, Any DL does not support downloading content from YouTube.",
                         style = MaterialTheme.typography.bodySmall

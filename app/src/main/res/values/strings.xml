@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Any DL</string>
-    <string name="app_tagline">4-in-1 Social Media Downloader</string>
+    <string name="app_tagline">5-in-1 Social Media Downloader</string>
     <string name="app_version">1.0.0</string>
     <string name="developer_attribution">Developed by Biraj • Any DL Studio</string>
     <string name="developer_note">Designed from the ground up as a fast, clean, and 100% ad-free media utility.</string>
@@ -16,6 +16,7 @@
     <string name="platform_twitter_x">X (Twitter)</string>
     <string name="platform_facebook">Facebook</string>
     <string name="platform_threads">Threads</string>
+    <string name="platform_reddit">Reddit</string>
 
     <!-- Home Screen -->
     <string name="input_url_hint">Paste link</string>
@@ -32,7 +33,7 @@
     <!-- Library / Downloads Screen -->
     <string name="library_title">Downloaded Media</string>
     <string name="empty_downloads_title">No downloads yet</string>
-    <string name="empty_downloads_subtitle">Paste a link on the Downloader tab or share a post directly from Instagram, X, Facebook, or Threads.</string>
+    <string name="empty_downloads_subtitle">Paste a link on the Downloader tab or share a post directly from Instagram, X, Facebook, Threads, or Reddit.</string>
     <string name="filter_all">All (%1$d)</string>
     <string name="filter_videos">Videos</string>
     <string name="filter_photos">Photos</string>
@@ -65,14 +66,14 @@
     <string name="pref_storage_location_default">Phone Storage/Downloads/Any DL Downloads</string>
     <string name="section_about">About</string>
     <string name="about_title">About Any DL</string>
-    <string name="about_version_label">Version 1.0.0 (Release Build)</string>
-    <string name="about_description">Any DL is a high-performance 4-in-1 media downloader engineered from the ground up for speed, privacy, and zero advertisements.</string>
+    <string name="about_version_label">Version 1.0.3 (Release Build)</string>
+    <string name="about_description">Any DL is a high-performance 5-in-1 media downloader engineered from the ground up for speed, privacy, and zero advertisements.</string>
     <string name="about_license_label">Open-Source Software</string>
     <string name="about_privacy_title">Privacy Guarantee</string>
     <string name="about_privacy_desc">Any DL does not collect personal information, device telemetry, or browsing history. All downloads occur directly between your device and media hosts.</string>
 
     <!-- Errors -->
-    <string name="error_invalid_url">Unsupported or invalid link. Please provide a valid link from Instagram, X, Facebook, or Threads.</string>
+    <string name="error_invalid_url">Unsupported or invalid link. Please provide a valid link from Instagram, X, Facebook, Threads, or Reddit.</string>
     <string name="error_network">Network error. Please check your internet connection and try again.</string>
     <string name="error_not_found">Media not found or was removed by the author.</string>
 </resources>

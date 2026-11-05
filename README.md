@@ -1,4 +1,4 @@
-# Any DL (Universal 4-in-1 Social Media Downloader)
+# Any DL (Universal 5-in-1 Social Media Downloader)
 
 <p align="center">
   <img src="assets/banner.png" alt="Any DL Banner" width="100%" />
@@ -13,13 +13,13 @@
   <a href="#attribution"><img src="https://img.shields.io/badge/Author-Biraj_%E2%80%A2_Any_DL_Studio-6366F1.svg?style=flat" alt="Author" /></a>
 </p>
 
-> **Any DL** is a high-performance, privacy-first 4-in-1 media downloader for Android built from the ground up. Engineered through thorough analysis of traditional commercial downloaders, Any DL eliminates all third-party advertising SDKs, tracking overhead, and artificial paywalls while providing unified media extraction across **Instagram**, **X (Twitter)**, **Facebook**, and **Threads**.
+> **Any DL** is a high-performance, privacy-first 5-in-1 media downloader for Android built from the ground up. Engineered through thorough analysis of traditional commercial downloaders, Any DL eliminates all third-party advertising SDKs, tracking overhead, and artificial paywalls while providing unified media extraction across **Instagram**, **X (Twitter)**, **Facebook**, **Threads**, and **Reddit**.
 
 ---
 
 ## Core Capabilities
 
-- **4-in-1 Unified Downloader**: Dedicated protocol engines for Instagram (Reels, Posts, Carousels, Audio), X.com (Progressive MP4 variants up to 1080p, original images), Facebook (HD/SD progressive streams), and Threads (video and multi-image posts).
+- **5-in-1 Unified Downloader**: Dedicated protocol engines for Instagram (Reels, Posts, Carousels, Audio), X.com (Progressive MP4 variants up to 1080p, original images), Facebook (HD/SD progressive streams), Threads (video and multi-image posts), and Reddit (v.redd.it videos, photo galleries, single images).
 - **Zero Advertising (0 Ads)**: Complete eradication of third-party advertising SDKs, trackers, and telemetry services found in commercial alternatives.
 - **Micro Binary Footprint**: Shrunk from legacy 92+ MB commercial distributions down to a **1.65 MB** release APK (over 98.2% size reduction) on a single clean DEX architecture.
 - **Android Scoped Storage Compliance**: Direct persistence to public device storage under `Downloads/Any DL Downloads/` with immediate system MediaStore indexing for gallery integration.
@@ -38,7 +38,7 @@
 | **DEX Count** | 12 DEX files | **1 DEX file** | **Single DEX (no split overhead)** |
 | **Class Count** | 87,933 classes | **~3,200 classes** (application + core runtime) | **-96.3% classes removed** |
 | **Ad / Tracker SDKs** | 28 Ad Networks & Trackers | **0 (Zero)** | **100% private & clean** |
-| **Supported Platforms** | 1 (Single platform) | **4 (Instagram, X, Facebook, Threads)** | **400% extended capability** |
+| **Supported Platforms** | 1 (Single platform) | **5 (Instagram, X, Facebook, Threads, Reddit)** | **500% extended capability** |
 | **Storage Architecture** | Legacy File APIs | **Android Scoped Storage (`MediaStore`)** | **Android 8.0+ to Latest Android compliant** |
 | **Branding & Assets** | Commercial proprietary assets | **Original Any DL Vector Brand by Biraj** | **Clean original assets** |
 

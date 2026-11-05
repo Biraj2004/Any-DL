@@ -134,7 +134,7 @@ fun DownloadsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Paste a link or share directly from Instagram, X, Facebook, or Threads.",
+                        text = "Paste a link or share directly from Instagram, X, Facebook, Threads, or Reddit.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center

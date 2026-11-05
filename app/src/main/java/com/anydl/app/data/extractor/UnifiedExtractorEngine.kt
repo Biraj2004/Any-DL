@@ -12,6 +12,7 @@ class UnifiedExtractorEngine {
     private val twitterXExtractor = TwitterXExtractor()
     private val facebookExtractor = FacebookExtractor()
     private val threadsExtractor = ThreadsExtractor()
+    private val redditExtractor = RedditExtractor()
 
     suspend fun extract(rawUrl: String): Result<PostMetadata> = withContext(Dispatchers.IO) {
         val trimmed = rawUrl.trim()
@@ -23,8 +24,9 @@ class UnifiedExtractorEngine {
             Platform.TWITTER_X -> twitterXExtractor.extract(canonicalUrl)
             Platform.FACEBOOK -> facebookExtractor.extract(canonicalUrl)
             Platform.THREADS -> threadsExtractor.extract(canonicalUrl)
+            Platform.REDDIT -> redditExtractor.extract(canonicalUrl)
             Platform.UNKNOWN, Platform.ALL -> {
-                Result.failure(IllegalArgumentException("Unsupported platform link. Please provide a public link from Instagram, X (Twitter), Facebook, or Threads."))
+                Result.failure(IllegalArgumentException("Unsupported platform link. Please provide a public link from Instagram, X (Twitter), Facebook, Threads, or Reddit."))
             }
         }
     }
@@ -33,6 +35,7 @@ class UnifiedExtractorEngine {
         val isShortLink = url.contains("t.co/") ||
                 url.contains("fb.watch/") ||
                 url.contains("/share/") ||
+                url.contains("redd.it/") ||
                 url.contains("bit.ly/") ||
                 url.contains("tinyurl.com/")
 
