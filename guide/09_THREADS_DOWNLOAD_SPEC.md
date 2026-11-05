@@ -105,3 +105,27 @@ Once extracted, Threads media follows the same resilient download pipeline:
 - Images -> saved to `Pictures/AnyDL/`.
 - MediaStore indexing triggers instant gallery appearance.
 
+---
+
+## 5. Production Challenges & Resolutions
+
+### 5.1 Share Link Token Redirection
+Users frequently share Threads posts via mobile share URLs: `https://www.threads.com/share/{share_token}`.
+These URLs do not contain the target shortcode directly. Any DL follows the HTTP 302 redirect chain using crawler headers to obtain the canonical post URL:
+`https://www.threads.net/@{username}/post/{shortcode}`.
+
+### 5.2 Preventing Feed Post Leaks
+Threads server HTML bundles multiple suggested threads and trending feed posts inside embedded hydration `<script>` tags. Naive JSON parsers scanning for the first occurrence of `video_versions` or `carousel_media` would download an unrelated video from another creator.
+
+Any DL resolves this by:
+1. Converting the target post's base64 shortcode to a numeric media ID (`shortcodeToMediaId`).
+2. Scanning JSON scripts strictly for blocks matching both the shortcode and numeric ID.
+3. Implementing `findTargetPost(root, shortcode, numericId)` which traverses candidate JSON trees and returns only the matching post node.
+
+### 5.3 Canonical Threads Link Formats
+- **Standard Post**: `https://www.threads.net/@{username}/post/{shortcode}`
+- **Alternative Domain**: `https://www.threads.com/@{username}/post/{shortcode}`
+- **Shortlink**: `https://www.threads.net/t/{shortcode}`
+- **Share Link**: `https://www.threads.com/share/{token}`
+
+

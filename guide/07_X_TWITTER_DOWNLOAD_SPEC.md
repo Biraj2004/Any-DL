@@ -137,3 +137,24 @@ If the syndication CDN is throttled or a tweet is flagged with age restrictions:
 - **Variables**: `{"focalTweetId": "{tweet_id}", "with_rux_injections": false, "includePromotedContent": false}`
 - Returns full tweet instruction graph with `extended_entities.media`.
 
+---
+
+## 6. Production Challenges & Resolutions
+
+### 6.1 Algorithmic Syndication Token Calculation
+Twitter's syndication endpoint (`cdn.syndication.twimg.com/tweet-result`) rejects unauthenticated queries unless accompanied by a calculated token. Any DL computes this client-side using mathematical projection:
+```kotlin
+fun calculateSyndicationToken(id: String): String {
+    val num = id.toDoubleOrNull() ?: return "x"
+    val n = (num / 1e15) * Math.PI
+    // Project and convert fractional precision into base-36 string
+}
+```
+
+### 6.2 Canonical X / Twitter Link Formats
+- **Standard Tweet**: `https://x.com/{username}/status/{tweet_id}`
+- **Legacy Domain**: `https://twitter.com/{username}/status/{tweet_id}`
+- **Mobile URLs**: `https://mobile.twitter.com/{username}/status/{tweet_id}`
+- **Shortlinks**: `https://t.co/{token}` (Follows 302 redirects)
+
+

@@ -14,7 +14,7 @@
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Language-Kotlin_2.0.0-7F52FF.svg?style=flat" alt="Language" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack_Compose_Material_3-4285F4.svg?style=flat" alt="UI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GNU_AGPLv3-blue.svg?style=flat" alt="License" /></a>
-  <a href="https://github.com/Biraj2004/Any-DL/releases"><img src="https://img.shields.io/badge/Release-v1.0.3-10B981.svg?style=flat" alt="Release" /></a>
+  <a href="https://github.com/Biraj2004/Any-DL/releases"><img src="https://img.shields.io/badge/Release-v1.0.4-10B981.svg?style=flat" alt="Release" /></a>
   <a href="#zero-ad-guarantee"><img src="https://img.shields.io/badge/Ads-0_(Pure_Ad--Free)-00D26A.svg?style=flat" alt="Zero Ads" /></a>
   <a href="#apk-comparison"><img src="https://img.shields.io/badge/Release_APK-1.76_MB-00E5FF.svg?style=flat" alt="Size" /></a>
   <a href="https://iambiraj.vercel.app"><img src="https://img.shields.io/badge/Developer-Biraj_%E2%80%A2_Any_DL_Studio-6366F1.svg?style=flat" alt="Developer" /></a>
@@ -96,6 +96,20 @@ The storage destination is clearly indicated:
 2. In the **Library Screen** header and on each downloaded media item.
 3. In the **Settings Screen** under Device Storage Location.
 4. Within system foreground progress notifications upon completion.
+
+---
+
+## Supported Link Formats by Platform
+
+Any DL is engineered to accept and parse canonical URLs, mobile redirects, and share sheet tokens across all 5 supported platforms:
+
+| Platform | Supported URL Patterns & Link Structures | Extracted Media Capabilities |
+| :--- | :--- | :--- |
+| **Instagram** | • `https://www.instagram.com/p/{shortcode}/`<br>• `https://www.instagram.com/reel/{shortcode}/`<br>• `https://www.instagram.com/reels/{shortcode}/`<br>• `https://www.instagram.com/share/p/{shortcode}/`<br>• `https://www.instagram.com/share/{token}`<br>• `https://instagram.com/reels/audio/{audioId}/` | • 1080p/720p Progressive MP4 Reels & Videos<br>• Collaborative Multi-Author Carousel Posts<br>• High-Resolution Single & Multi-Photo Sets<br>• Clean AAC/MP3 Audio Track Extraction |
+| **X (Twitter)** | • `https://x.com/{user}/status/{tweet_id}`<br>• `https://twitter.com/{user}/status/{tweet_id}`<br>• `https://mobile.twitter.com/.../status/{tweet_id}`<br>• `https://t.co/{short_token}` | • Progressive MP4 Streams up to 1080p HD (Highest Bitrate Variant)<br>• Uncompressed Original Resolution Images (`?name=orig`)<br>• Multi-Photo Tweet Galleries |
+| **Facebook** | • `https://www.facebook.com/reel/{reel_id}`<br>• `https://www.facebook.com/share/r/{share_id}/`<br>• `https://www.facebook.com/watch/?v={video_id}`<br>• `https://www.facebook.com/{user}/videos/{video_id}`<br>• `https://fb.watch/{short_token}/` | • High-Definition Progressive MP4 Streams (`browser_native_hd_url`)<br>• Standard-Definition Progressive MP4 Fallback<br>• Muxed Stereo AAC Audio Streams<br>• Standalone MP3/M4A Audio Extraction |
+| **Threads** | • `https://www.threads.net/@{user}/post/{shortcode}`<br>• `https://www.threads.com/@{user}/post/{shortcode}`<br>• `https://www.threads.net/t/{shortcode}`<br>• `https://www.threads.com/share/{share_token}` | • High-Resolution Progressive MP4 Video Clips<br>• Multi-Image Carousel Slides<br>• Single Image Posts & High-Res Candidates<br>• Target Post Isolation (Zero Feed Leakage) |
+| **Reddit** | • `https://www.reddit.com/r/{sub}/comments/{id}/{slug}/`<br>• `https://www.reddit.com/r/{sub}/s/{share_id}`<br>• `https://redd.it/{id}`<br>• `https://v.redd.it/{id}`<br>• `https://www.reddit.com/gallery/{id}` | • Native Hosted `v.redd.it` Progressive Videos<br>• Multi-Image Photo Galleries (`gallery_data` + `media_metadata`)<br>• Uncompressed Single Photos (`i.redd.it`)<br>• Direct MP4 Fallback Streams |
 
 ---
 

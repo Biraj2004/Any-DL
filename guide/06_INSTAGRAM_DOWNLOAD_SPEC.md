@@ -145,3 +145,41 @@ For private accounts:
 3. Cookies are encrypted with Android `MasterKey` and stored in `EncryptedSharedPreferences`.
 4. Attached automatically to OkHttp requests via `AuthCookieInterceptor`.
 
+---
+
+## 7. Collaborative Carousels & Production Challenges Resolved
+
+### 7.1 The Collaborative Multi-Author Problem
+When an Instagram post is created collaboratively by multiple accounts (e.g. `creator1 and 2 others`), Instagram modifies its server-side response behavior:
+1. Unauthenticated crawler SSR HTML often omits the standard top-level `"carousel_media": [...]` array.
+2. The payload nests child items inside GraphQL edge collections: `edge_sidecar_to_children: {"edges": [{"node": {...}}]}`.
+3. The `<meta property="og:image">` tag only provides the first cover photo of the carousel.
+
+### 7.2 The Multi-Tier Orchestration Fix
+If a crawler SSR parser accepts the single `<meta property="og:image">` as a successful result, the multi-slide carousel interface is never reached.
+
+Any DL resolves this by treating a 1-item photo result from Strategy 1 strictly as a temporary fallback (`singlePhotoFallback`):
+```kotlin
+// If Strategy 1 only extracted a single photo, preserve it and continue downstream
+if (crawlerResult.isSuccess) {
+    val metadata = crawlerResult.getOrNull()
+    if (metadata != null && (metadata.mediaItems.size > 1 || metadata.mediaItems.firstOrNull()?.type == MediaType.VIDEO)) {
+        return@withContext crawlerResult
+    }
+    if (singlePhotoFallback == null && metadata != null) {
+        singlePhotoFallback = metadata
+    }
+}
+
+// Proceed to Strategy 2 (Polaris Logged-Out GraphQL with doc_id: 27130156389949648)
+// Proceed to Strategy 3 (Private Media Info API with numeric media_id)
+```
+If any downstream strategy resolves the multi-slide carousel (`size > 1`), that full carousel is returned to the user, displaying interactive thumbnail cards with solid white checkmarks.
+
+### 7.3 Canonical Link Formats for Flawless Operation
+- **Post Permalinks**: `https://www.instagram.com/p/{shortcode}/`
+- **Reel Permalinks**: `https://www.instagram.com/reel/{shortcode}/` or `/reels/{shortcode}/`
+- **Share Links**: `https://www.instagram.com/share/p/{shortcode}/` or `/share/{token}/` (Follows 302 redirects)
+- **Audio Tracks**: `https://www.instagram.com/reels/audio/{audioId}/`
+
+

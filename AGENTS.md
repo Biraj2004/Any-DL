@@ -99,8 +99,8 @@ Any DL/
 ├── PRIVACY_POLICY.md                   # Google Play-compliant zero-data collection policy
 ├── TERMS_AND_CONDITIONS.md             # Terms of service and personal archival regulations
 ├── APK Release/                        # Root destination folder for production binaries
-│   ├── AnyDL-v1.0.3-release.apk        # Release standalone APK
-│   └── AnyDL-v1.0.3-release.aab        # Google Play App Bundle
+│   ├── AnyDL-v1.0.4-release.apk        # Release standalone APK
+│   └── AnyDL-v1.0.4-release.aab        # Google Play App Bundle
 ├── assets/                             # Brand assets and marketing collateral
 │   ├── app_icon.svg                    # Vector app brand mark
 │   ├── icon_512.png                    # 512x512 Google Play launcher icon
@@ -163,49 +163,57 @@ Any DL/
 ## 5. Media Extraction Protocols & Engine Deep Dive
 
 ### 5.1 Instagram Extraction (`InstagramExtractor.kt`)
-1. **Shortcode Isolation**: Extracts shortcode from URLs (`/p/{code}/`, `/reel/{code}/`, `/reels/{code}/`).
-2. **Strategy 1: Meta Crawler SSR**:
-   - Request canonical URL with crawler User-Agent: `facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)`.
-   - Meta returns unauthenticated SSR HTML containing OpenGraph metadata and JSON manifests.
-   - **Critical Parsing Nuance**: URLs inside embedded JSON are escaped with backslashes (`\/`) and unicode query parameters (`\u0025`, `\u0026`). Regexes must permit backslashes in character classes.
-   - Progressive streams with combined H.264 video and AAC audio are prioritized by matching `xpv_progressive` or base64 `eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS`.
-3. **Strategy 2: Polaris Logged-Out GraphQL**:
-   - Posts to `https://www.instagram.com/api/graphql` using `doc_id: 27130156389949648` with numeric `media_id` decoded from base64url shortcode.
-4. **Strategy 3: Mobile Media Info API**:
-   - Queries `https://i.instagram.com/api/v1/media/{mediaId}/info/` with standard Android Instagram app headers.
-5. **Strategy 4: Web Info GraphQL**:
-   - Authenticated fallback with session cookies if the user has connected credentials.
+1. **Supported Link Structures**:
+   - Standard Posts: `https://www.instagram.com/p/{shortcode}/`
+   - Reels: `https://www.instagram.com/reel/{shortcode}/` or `/reels/{shortcode}/`
+   - Share Links: `https://www.instagram.com/share/p/{shortcode}/` or `/share/{shortcode}/`
+   - Stories & Audio Tracks: `https://www.instagram.com/reels/audio/{audioId}/`
+2. **Key Challenge - Collaborative Carousels**:
+   - Posts co-authored by multiple creators (`author and X others`) hide child items inside `edge_sidecar_to_children.edges` or omit them entirely from unauthenticated crawler SSR HTML (only rendering a single cover photo in `og:image`).
+   - *Resolution*: Multi-tier crawler orchestration. If Strategy 1 produces only a single photo, it is preserved as `singlePhotoFallback` while querying Strategy 2 (Polaris Logged-Out GraphQL with `doc_id: 27130156389949648`) and Strategy 3 (Instagram Private Media Info API). When any downstream strategy extracts multi-slide arrays (`size > 1`), the full carousel is returned.
+3. **Regex & Entity Parsing**:
+   - Embedded JSON scripts escape slashes as `\/` and query characters as `\u0025`, `\u0026`. All URLs are normalized via `cleanEscapedUrl()` and titles unescaped with `HtmlEntityDecoder`.
+4. **Progressive Stream Priority**:
+   - Progressive streams with muxed H.264 video and stereo AAC audio are prioritized by matching `xpv_progressive` or base64 `vencode_tag=xpv_progressive`.
 
 ### 5.2 X (Twitter) Extraction (`TwitterXExtractor.kt`)
-1. **Status ID Isolation**: Extracts tweet snowflake ID from URLs (`/status/{id}`).
-2. **Syndication API**:
-   - Queries `https://cdn.syndication.twimg.com/tweet-result?id={id}&token={token}`.
-   - Parses the `video.variants` array, sorting by bitrate descending to select the highest quality MP4 stream (up to 1080p).
-   - For photos, extracts image URLs and appends `?name=orig` to bypass JPEG compression.
+1. **Supported Link Structures**:
+   - Web Status: `https://x.com/{username}/status/{tweet_id}` or `https://twitter.com/{username}/status/{tweet_id}`
+   - Mobile & Short URLs: `https://mobile.twitter.com/...`, `https://t.co/{token}`
+2. **Key Challenge - Algorithmic Syndication Token**:
+   - Syndication CDN endpoints (`cdn.syndication.twimg.com/tweet-result`) reject unauthenticated requests without an active token.
+   - *Resolution*: Calculated mathematical token: `(id / 1e15) * Math.PI` converted to base-36 string.
+3. **Quality Maximization**:
+   - For photos, extracts image CDN URLs and appends `?format={ext}&name=orig` to bypass JPEG compression.
+   - For videos, parses the `variants` array and selects the highest bitrate progressive MP4 stream (up to 1080p HD).
 
 ### 5.3 Facebook Extraction (`FacebookExtractor.kt`)
-1. **Redirection Handling**: Follows 302 redirects for `fb.watch` short-links to resolve canonical video permalinks.
-2. **SSR Progressive Stream Extraction**:
-   - Requests desktop and mobile HTML representations.
-   - Extracts progressive MP4 streams from `browser_native_hd_url`, `playable_url_quality_hd`, or `browser_native_sd_url`.
+1. **Supported Link Structures**:
+   - Reels: `https://www.facebook.com/reel/{reel_id}` or `https://www.facebook.com/share/r/{share_id}/`
+   - Watch & Videos: `https://www.facebook.com/watch/?v={video_id}` or `https://www.facebook.com/{user}/videos/{id}`
+   - Short Links: `https://fb.watch/{hash}/`
+2. **Key Challenge - HTTP 400 on Redirects & Muted DASH Streams**:
+   - Share links (`/share/r/...`) return HTTP 400 when requested with desktop User-Agents. In addition, raw video streams often split video and audio into separate DASH tracks.
+   - *Resolution*: Resolved canonical URLs using crawler User-Agent (`facebookexternalhit/1.1`) to obtain standard `/reel/{id}/` endpoints. Prioritized progressive streams from `browser_native_hd_url` and `playable_url_quality_hd` containing muxed stereo AAC audio. Extracted dedicated audio-only streams from DASH `<Representation mimeType="audio/mp4">`.
 
 ### 5.4 Threads Extraction (`ThreadsExtractor.kt`)
-1. **Hydration JSON Extraction**:
-   - Fetches public post URL with crawler headers.
-   - Locates embedded SSR JSON hydration scripts containing `xdt_shortcode_media`.
-   - Matches progressive video streams and carousel image candidates.
+1. **Supported Link Structures**:
+   - Post URLs: `https://www.threads.net/@{username}/post/{shortcode}` or `https://www.threads.com/@{username}/post/{shortcode}`
+   - Shortlinks: `https://www.threads.net/t/{shortcode}`
+   - Share Links: `https://www.threads.com/share/{share_token}`
+2. **Key Challenge - Feed Post Leaks**:
+   - Threads HTML pages bundle multiple recommended posts from unrelated feeds in hydration JSON scripts, causing naive parsers to extract an unintended video.
+   - *Resolution*: Resolves 302 share redirects to the canonical user post path, isolates the shortcode, converts it to numeric media ID (`shortcodeToMediaId`), and enforces strict `findTargetPost` filtering so only the target post's items are returned.
 
 ### 5.5 Reddit Extraction (`RedditExtractor.kt`)
-1. **Shortcode & Post ID Isolation**: Extracts submission ID from permalinks (`/comments/{id}/...`, `/gallery/{id}`, `/s/{shareId}`).
-2. **Strategy 1: Direct JSON API**:
-   - Requests `https://www.reddit.com/by_id/t3_{id}.json?raw_json=1` with custom User-Agent.
-   - Extracts progressive videos from `media.reddit_video.fallback_url`.
-   - Extracts multi-image galleries from `gallery_data.items` matched with `media_metadata`.
-   - Extracts single images from `preview.images` or `url_overridden_by_dest`.
-3. **Strategy 2: Old Reddit JSON API**:
-   - Requests `https://old.reddit.com/r/{subreddit}/comments/{id}.json?raw_json=1` as unauthenticated fallback.
-4. **Strategy 3: OpenGraph & Shreddit Player SSR**:
-   - Parses OpenGraph video/image tags and `<shreddit-player>` elements from SSR HTML.
+1. **Supported Link Structures**:
+   - Subreddit Posts: `https://www.reddit.com/r/{sub}/comments/{id}/{slug}/`
+   - Mobile Share Links: `https://www.reddit.com/r/{sub}/s/{shareId}`
+   - Shortlinks: `https://redd.it/{id}` or `https://v.redd.it/{id}`
+   - Galleries: `https://www.reddit.com/gallery/{id}`
+2. **Key Challenge - Gallery Data Resolution & Split Video Streams**:
+   - Multi-image galleries store ordering in `gallery_data.items` and high-res image sources under `media_metadata.{id}.s.u`.
+   - *Resolution*: Direct unauthenticated JSON API querying (`.json?raw_json=1`) with custom User-Agent, progressive `fallback_url` extraction for `v.redd.it` videos, and gallery item assembly with HTML entity decoding.
 
 ---
 
@@ -283,7 +291,15 @@ Whenever you run:
    - Problem: Foreground services without a type crash on Android 14 (API 34+).
    - Fix: Always specify `FOREGROUND_SERVICE_TYPE_DATA_SYNC` in both `AndroidManifest.xml` and when calling `setForeground(ForegroundInfo(..., ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC))`.
 
-4. **Clean Codebase Verification**:
+4. **Selection Checkmark Badge Visual Polish**:
+   - Problem: Using `Icons.Default.CheckCircle` has a transparent cutout checkmark, which allows underlying thumbnail image colors to bleed through ("bg-less" tick).
+   - Fix: Use a circular badge surface with `Icons.Default.Check` tinted solid `Color.White` on a solid primary background with an explicit border.
+
+5. **Button Typography Truncation**:
+   - Problem: Verbose labels like "Original Quality" and "Download (N Selected)" truncate on compact widths ("Original ...", "Download (N Sel...").
+   - Fix: Use concise typography ("Original", "Download (N)", "Select Items", "Download Video", "Download Audio").
+
+6. **Clean Codebase Verification**:
    - Run compliance checks before committing to ensure:
      - 0 emojis in any `.md` or `.kt` file.
      - 0 occurrences of the competitor name.

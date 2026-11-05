@@ -110,3 +110,28 @@ For videos restricted to private Facebook Groups or friends-only:
    - Returns clean HTML with video tags: `<video src="https://video.xx.fbcdn.net/..." />`.
    - Any DL extracts the direct video source and streams it to storage.
 
+---
+
+## 5. Production Challenges & Resolutions
+
+### 5.1 Share Link HTTP 400 Bad Request
+Facebook share links (`facebook.com/share/r/{id}/`) return HTTP 400 when fetched using default desktop browser headers. Any DL resolves this by issuing pre-flight requests using Meta's crawler User-Agent (`facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)`), extracting the redirected canonical URL (`https://www.facebook.com/reel/{reel_id}/`).
+
+### 5.2 Muted Videos (DASH vs. Progressive Streams)
+Facebook uses DASH streaming where video and audio are split into separate CDN endpoints. Downloading a raw `.mp4` CDN link without checking progressive markers produces a muted video with zero audio.
+
+Any DL strictly targets progressive streams:
+1. Prioritizes `browser_native_hd_url` and `playable_url_quality_hd` containing muxed H.264 video with AAC stereo audio.
+2. Falls back to `browser_native_sd_url` or progressive MP4 tags containing `xpv_progressive` or `tag=progressive`.
+3. For standalone audio extraction, parses the DASH manifest directly:
+   ```kotlin
+   val audioPattern = Regex("""<Representation[^>]+mimeType="audio/mp4"[^>]*>[\s\S]*?<BaseURL>(https?:[^\s"'<>]+?)</BaseURL>""")
+   ```
+
+### 5.3 Canonical Facebook Link Structures
+- **Reels**: `https://www.facebook.com/reel/{reel_id}`
+- **Share Links**: `https://www.facebook.com/share/r/{share_id}/` or `/share/v/{share_id}/`
+- **Watch & Videos**: `https://www.facebook.com/watch/?v={video_id}` or `https://www.facebook.com/{user}/videos/{video_id}`
+- **Shortlinks**: `https://fb.watch/{short_code}/`
+
+

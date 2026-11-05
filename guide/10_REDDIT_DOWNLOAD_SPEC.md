@@ -100,3 +100,28 @@ When JSON endpoints are unavailable or require session context:
 - Extract `<shreddit-player src="...">` attributes.
 - Extract `og:image` for single photo submissions.
 
+---
+
+## 5. Production Challenges & Resolutions
+
+### 5.1 Mobile Share Links & Canonical Redirection
+Mobile Reddit app shares output shortened URLs like: `https://www.reddit.com/r/{subreddit}/s/{shareId}`.
+These endpoints issue HTTP 302 redirects to the canonical submission permalink (`/r/{subreddit}/comments/{id}/{slug}/`). Any DL pre-resolves the redirection chain before initiating API queries.
+
+### 5.2 Progressive Video Audio Muxing
+Native Reddit videos (`v.redd.it`) hosted via DASH separate video and audio into distinct tracks (`DASH_1080.mp4` and `DASH_AUDIO_128.mp4`). To avoid requiring client-side FFmpeg or transcoding overhead, Any DL extracts the progressive `fallback_url`:
+```kotlin
+val fallbackUrl = redditVideo.optString("fallback_url") // Progressive MP4 with muxed audio
+```
+
+### 5.3 Gallery Cross-Referencing & Entity Decoding
+Reddit photo galleries split metadata between `gallery_data.items` (which stores the ordering and media IDs) and `media_metadata` (which stores image URLs under `s.u` or `s.gif`). Any DL correlates these dictionaries and passes raw image URLs through `HtmlEntityDecoder` to clean escaped ampersands (`&amp;` -> `&`).
+
+### 5.4 Canonical Reddit Link Formats
+- **Post Permalinks**: `https://www.reddit.com/r/{subreddit}/comments/{id}/{title}/`
+- **Short Share Links**: `https://www.reddit.com/r/{subreddit}/s/{shareId}`
+- **Direct Shortlinks**: `https://redd.it/{id}`
+- **Video Shortlinks**: `https://v.redd.it/{id}`
+- **Gallery Links**: `https://www.reddit.com/gallery/{id}`
+
+

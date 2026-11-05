@@ -37,7 +37,7 @@ AnyDL is a modern, privacy-first media utility built to save and organize your f
 Built from the ground up with zero advertisements and zero tracking, AnyDL delivers a pure, distraction-free experience.
 
 KEY CAPABILITIES:
-- 4-in-1 Platform Support: Save content from Instagram, X (Twitter), Facebook, and Threads through one simple interface.
+- 5-in-1 Platform Support: Save content from Instagram, X (Twitter), Facebook, Threads, and Reddit through one simple interface.
 - 100% Ad-Free Guarantee: No banner ads, no popups, no interstitial videos, and no premium paywalls.
 - Format Preferences: Choose between high-definition progressive video (MP4) or isolated audio tracks (MP3) before saving.
 - Multi-Item Carousel Selector: Easily preview and selectively save individual photos and clips from multi-slide posts.

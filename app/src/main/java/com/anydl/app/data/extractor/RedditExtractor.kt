@@ -17,7 +17,7 @@ class RedditExtractor : MediaExtractor {
     override val supportedPlatform: Platform = Platform.REDDIT
 
     companion object {
-        private const val REDDIT_UA = "android:com.anydl.app:v1.0.3 (by /u/Biraj2004)"
+        private const val REDDIT_UA = "android:com.anydl.app:v1.0.4 (by /u/Biraj2004)"
     }
 
     override suspend fun extract(url: String, cookieHeader: String?): Result<PostMetadata> = withContext(Dispatchers.IO) {
