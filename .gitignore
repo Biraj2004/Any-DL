@@ -1,0 +1,76 @@
+# Built application and intermediate build artifacts
+build/
+*/build/
+app/build/
+.gradle/
+.kotlin/
+
+# Local machine SDK and environment configuration
+local.properties
+*.local
+.env
+.env.*
+
+# Android Studio, IntelliJ, and JetBrains IDE files
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Visual Studio Code
+.vscode/
+
+# Compiled class and binary archives
+*.class
+*.dex
+*.apk
+*.ap_
+*.aab
+
+# Keystores, signing keys, and credentials
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+signing.properties
+google-services.json
+
+# Operating System specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Python runtime and bytecode caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+
+# Scratch and temporary testing files
+scratch/
+test/
+*.tmp
+*.bak
+*.swp
+*.log
+*.html
+*.mp4
+*.mp3
+*.webm
+
+# External tool dependencies and binary caches
+apk/
+apks/
+rea-repo/
