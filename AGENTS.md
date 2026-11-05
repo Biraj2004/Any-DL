@@ -3,7 +3,7 @@
 **Application Name:** Any DL (Universal 4-in-1 Media Downloader)  
 **Package Identifier:** `com.anydl.app`  
 **Developer & Maintainer:** Biraj • Any DL Studio  
-**Target Environment:** Android 8.0+ (API 26 to 35)  
+**Target Environment:** Android 8.0+ to Latest Android (API 26+)  
 **Primary Language & UI:** Kotlin 2.0.0, Jetpack Compose, Material Design 3  
 
 ---
@@ -95,8 +95,8 @@ Any DL/
 ├── PRIVACY_POLICY.md                   # Google Play-compliant zero-data collection policy
 ├── TERMS_AND_CONDITIONS.md             # Terms of service and personal archival regulations
 ├── APK Release/                        # Root destination folder for production binaries
-│   ├── AnyDL-v1.0.1-release.apk        # 1.65 MB release standalone APK
-│   └── AnyDL-v1.0.1-release.aab        # 3.69 MB Google Play App Bundle
+│   ├── AnyDL-v1.0.2-release.apk        # Release standalone APK
+│   └── AnyDL-v1.0.2-release.aab        # Google Play App Bundle
 ├── assets/                             # Brand assets and marketing collateral
 │   ├── app_icon.svg                    # Vector app brand mark
 │   ├── icon_512.png                    # 512x512 Google Play launcher icon

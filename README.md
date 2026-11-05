@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android_8.0+_(API_26--35)-3DDC84.svg?style=flat" alt="Platform" /></a>
+  <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android_8.0+_to_Latest_(API_26+)-3DDC84.svg?style=flat" alt="Platform" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Language-Kotlin_2.0.0-7F52FF.svg?style=flat" alt="Language" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack_Compose_Material_3-4285F4.svg?style=flat" alt="UI" /></a>
   <a href="#zero-ad-guarantee"><img src="https://img.shields.io/badge/Ads-0_(Pure_Ad--Free)-00D26A.svg?style=flat" alt="Zero Ads" /></a>
@@ -39,7 +39,7 @@
 | **Class Count** | 87,933 classes | **~3,200 classes** (application + core runtime) | **-96.3% classes removed** |
 | **Ad / Tracker SDKs** | 28 Ad Networks & Trackers | **0 (Zero)** | **100% private & clean** |
 | **Supported Platforms** | 1 (Single platform) | **4 (Instagram, X, Facebook, Threads)** | **400% extended capability** |
-| **Storage Architecture** | Legacy File APIs | **Android Scoped Storage (`MediaStore`)** | **Android 15 compliant** |
+| **Storage Architecture** | Legacy File APIs | **Android Scoped Storage (`MediaStore`)** | **Android 8.0+ to Latest Android compliant** |
 | **Branding & Assets** | Commercial proprietary assets | **Original Any DL Vector Brand by Biraj** | **Clean original assets** |
 
 ---

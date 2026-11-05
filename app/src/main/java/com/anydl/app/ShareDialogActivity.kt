@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Button
@@ -393,20 +395,35 @@ private fun ShareOverlayContent(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Case 1: Multi-Item Carousel (Photos or mixed) -> Card-based Selective Picker
+                // Case 1: Multi-Item Carousel (Photos, Videos, or mixed) -> Card-based Selective Picker
                 if (isMulti) {
+                    val videoCount = post.mediaItems.count { it.type == MediaType.VIDEO }
+                    val photoCount = post.mediaItems.count { it.type == MediaType.IMAGE || it.type == MediaType.CAROUSEL }
+                    val countBreakdown = when {
+                        videoCount > 0 && photoCount > 0 -> "$photoCount Photos • $videoCount Videos"
+                        videoCount > 0 -> "$videoCount Videos"
+                        else -> "$photoCount Photos"
+                    }
+
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Select Photos (${selectedItemIds.size}/${post.mediaItems.size})",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Column {
+                                Text(
+                                    text = "Select Media (${selectedItemIds.size}/${post.mediaItems.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = countBreakdown,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
 
                             Text(
                                 text = if (selectedItemIds.size == post.mediaItems.size) "Clear All" else "Select All",
@@ -425,7 +442,7 @@ private fun ShareOverlayContent(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Horizontal card-based selective picker
+                        // Horizontal card-based selective picker with distinct dimensions for photos and videos
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -433,10 +450,14 @@ private fun ShareOverlayContent(
                             itemsIndexed(post.mediaItems) { index, item ->
                                 val isSelected = selectedItemIds.contains(item.id)
                                 val thumb = item.previewUrl ?: item.downloadUrl
+                                val isVideoItem = item.type == MediaType.VIDEO
+
+                                // Videos occupy a wider card (160dp width vs 115dp for photos) for distinct visual presence
+                                val cardWidth = if (isVideoItem) 160.dp else 115.dp
 
                                 Box(
                                     modifier = Modifier
-                                        .size(width = 110.dp, height = 150.dp)
+                                        .size(width = cardWidth, height = 150.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .border(
                                             width = if (isSelected) 2.5.dp else 1.dp,
@@ -455,14 +476,33 @@ private fun ShareOverlayContent(
                                     AsyncImage(
                                         model = thumb,
                                         contentDescription = "Slide ${index + 1}",
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop
                                     )
+
+                                    // Video center play badge
+                                    if (isVideoItem) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.6f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.PlayArrow,
+                                                contentDescription = "Video",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
 
                                     // Top-left slide counter badge
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = Color.Black.copy(alpha = 0.65f),
+                                        color = Color.Black.copy(alpha = 0.7f),
                                         modifier = Modifier
                                             .align(Alignment.TopStart)
                                             .padding(6.dp)
@@ -471,7 +511,8 @@ private fun ShareOverlayContent(
                                             text = "${index + 1}/${post.mediaItems.size}",
                                             color = Color.White,
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                         )
                                     }
 
@@ -494,6 +535,41 @@ private fun ShareOverlayContent(
                                                 contentDescription = "Unselected",
                                                 tint = Color.White.copy(alpha = 0.85f),
                                                 modifier = Modifier.size(24.dp)
+                                            )
+                                        }
+                                    }
+
+                                    // Bottom-left media type indicator pill
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = Color.Black.copy(alpha = 0.7f),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isVideoItem) "VIDEO" else "PHOTO",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        )
+                                    }
+
+                                    // Bottom-right quality tag if available
+                                    if (!item.qualityLabel.isNullOrBlank()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = Color.Black.copy(alpha = 0.7f),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(6.dp)
+                                        ) {
+                                            Text(
+                                                text = item.qualityLabel,
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                             )
                                         }
                                     }

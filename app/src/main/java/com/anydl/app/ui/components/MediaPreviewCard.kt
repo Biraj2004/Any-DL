@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -162,20 +163,36 @@ fun MediaPreviewCard(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Multi-item Carousel Picker
+            // Multi-item Carousel Picker (Photos, Videos, or mixed)
             if (isMulti) {
+                val videoCount = post.mediaItems.count { it.type == MediaType.VIDEO }
+                val photoCount = post.mediaItems.count { it.type == MediaType.IMAGE || it.type == MediaType.CAROUSEL }
+                val countSummary = when {
+                    videoCount > 0 && photoCount > 0 -> "$photoCount Photos • $videoCount Videos"
+                    videoCount > 0 -> "$videoCount Videos"
+                    else -> "$photoCount Photos"
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Select Items (${selectedIds.size}/${post.mediaItems.size})",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                    )
+                    Column {
+                        Text(
+                            text = "Select Items (${selectedIds.size}/${post.mediaItems.size})",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = countSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     Text(
                         text = if (selectedIds.size == post.mediaItems.size) "Deselect All" else "Select All",
-                        style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.primary),
+                        style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold),
                         modifier = Modifier.clickable {
                             selectedIds = if (selectedIds.size == post.mediaItems.size) {
                                 emptySet()
@@ -186,7 +203,7 @@ fun MediaPreviewCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -195,10 +212,14 @@ fun MediaPreviewCard(
                     itemsIndexed(post.mediaItems) { index, item ->
                         val isSelected = selectedIds.contains(item.id)
                         val thumbUrl = item.previewUrl ?: item.downloadUrl
+                        val isVideoItem = item.type == MediaType.VIDEO
+
+                        // Videos occupy a wider card for distinct presence
+                        val cardWidth = if (isVideoItem) 175.dp else 125.dp
 
                         Box(
                             modifier = Modifier
-                                .size(width = 130.dp, height = 180.dp)
+                                .size(width = cardWidth, height = 165.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .border(
                                     width = if (isSelected) 3.dp else 1.dp,
@@ -217,11 +238,47 @@ fun MediaPreviewCard(
                             AsyncImage(
                                 model = thumbUrl,
                                 contentDescription = "Slide ${index + 1}",
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
 
-                            // Checkbox Badge
+                            // Video center play badge
+                            if (isVideoItem) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.6f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = "Video",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+
+                            // Slide Counter Badge (Top-Left)
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(6.dp),
+                                color = Color.Black.copy(alpha = 0.7f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "${index + 1}/${post.mediaItems.size}",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                )
+                            }
+
+                            // Checkbox Badge (Top-Right)
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
@@ -238,27 +295,45 @@ fun MediaPreviewCard(
                                     Icon(
                                         imageVector = Icons.Outlined.Circle,
                                         contentDescription = "Not selected",
-                                        tint = Color.White.copy(alpha = 0.8f),
+                                        tint = Color.White.copy(alpha = 0.85f),
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
 
-                            // Slide Number
+                            // Media Type Tag (Bottom-Left)
                             Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = Color.Black.copy(alpha = 0.7f),
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
-                                    .padding(6.dp),
-                                color = Color.Black.copy(alpha = 0.65f),
-                                shape = RoundedCornerShape(4.dp)
+                                    .padding(6.dp)
                             ) {
                                 Text(
-                                    text = "${index + 1}",
+                                    text = if (isVideoItem) "VIDEO" else "PHOTO",
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                 )
+                            }
+
+                            // Quality Label Tag (Bottom-Right)
+                            if (!item.qualityLabel.isNullOrBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = Color.Black.copy(alpha = 0.7f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(6.dp)
+                                ) {
+                                    Text(
+                                        text = item.qualityLabel,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
                         }
                     }
