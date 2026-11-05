@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
+  <defs>
+    <linearGradient id="bannerBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#020617" />
+      <stop offset="60%" stop-color="#0B0F19" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <radialGradient id="bannerGlow" cx="28%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="textGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#A5F3FC" />
+    </linearGradient>
+    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="500" fill="url(#bannerBg)" />
+  <rect width="1024" height="500" fill="url(#bannerGlow)" />
+
+  <!-- Logo Mark on Left -->
+  <g transform="translate(110, 110) scale(1.1)">
+    <!-- Background Squircle -->
+    <rect x="0" y="0" width="256" height="256" rx="58" ry="58" fill="#0B0F19" stroke="#6366F1" stroke-width="2" stroke-opacity="0.4" />
+    <!-- Outer Arch -->
+    <path d="M 62 138 C 62 92, 92 56, 128 56 C 164 56, 194 92, 194 138 L 194 148 C 194 154, 189 159, 183 159 L 173 159 C 167 159, 162 154, 162 148 L 162 138 C 162 112, 146 92, 128 92 C 110 92, 94 112, 94 138 L 94 148 C 94 154, 89 159, 83 159 L 73 159 C 67 159, 62 154, 62 148 Z" fill="url(#badgeGrad)" />
+    <!-- Downward Arrow -->
+    <path d="M 128 206 L 78 148 C 74 143, 77 135, 84 135 L 110 135 L 110 58 C 110 52, 114 48, 120 48 L 136 48 C 142 48, 146 52, 146 58 L 146 135 L 172 135 C 179 135, 182 143, 178 148 Z" fill="#FFFFFF" />
+    <!-- Cradle -->
+    <path d="M 72 222 C 72 216, 76 212, 82 212 L 174 212 C 180 212, 184 216, 184 222 C 184 228, 180 232, 174 232 L 82 232 C 76 232, 72 228, 72 222 Z" fill="url(#badgeGrad)" />
+  </g>
+
+  <!-- Typography & Value Proposition on Right -->
+  <g transform="translate(450, 165)">
+    <!-- Badge -->
+    <rect x="0" y="0" width="130" height="28" rx="6" ry="6" fill="#6366F1" fill-opacity="0.2" stroke="#6366F1" stroke-width="1" />
+    <text x="65" y="19" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#38BDF8" text-anchor="middle" letter-spacing="1.5">ZERO ADS</text>
+
+    <!-- Main Title -->
+    <text x="0" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="52" font-weight="800" fill="url(#textGrad)" letter-spacing="-1.5">Any DL</text>
+
+    <!-- Subtitle -->
+    <text x="0" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="500" fill="#94A3B8">Universal 4-in-1 Media Downloader for Android</text>
+
+    <!-- Features Row -->
+    <text x="0" y="160" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#CBD5E1">Instagram  •  X.com  •  Facebook  •  Threads</text>
+    <text x="0" y="185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#64748B">Engineered by Biraj • Any DL Studio  |  Privacy-First &amp; Micro-Sized (2.98 MB)</text>
+  </g>
+</svg>

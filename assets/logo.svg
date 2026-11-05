@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="logoPrimary" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="50%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+    <linearGradient id="logoCore" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(0, -6)">
+    <!-- Outer Arch -->
+    <path d="M 62 138
+             C 62 92, 92 56, 128 56
+             C 164 56, 194 92, 194 138
+             L 194 148
+             C 194 154, 189 159, 183 159
+             L 173 159
+             C 167 159, 162 154, 162 148
+             L 162 138
+             C 162 112, 146 92, 128 92
+             C 110 92, 94 112, 94 138
+             L 94 148
+             C 94 154, 89 159, 83 159
+             L 73 159
+             C 67 159, 62 154, 62 148
+             Z"
+          fill="url(#logoPrimary)" />
+
+    <!-- Downward Core Arrow -->
+    <path d="M 128 206
+             L 78 148
+             C 74 143, 77 135, 84 135
+             L 110 135
+             L 110 58
+             C 110 52, 114 48, 120 48
+             L 136 48
+             C 142 48, 146 52, 146 58
+             L 146 135
+             L 172 135
+             C 179 135, 182 143, 178 148
+             Z"
+          fill="url(#logoCore)" />
+
+    <!-- Grounding Cradle -->
+    <path d="M 72 222
+             C 72 216, 76 212, 82 212
+             L 174 212
+             C 180 212, 184 216, 184 222
+             C 184 228, 180 232, 174 232
+             L 82 232
+             C 76 232, 72 228, 72 222
+             Z"
+          fill="url(#logoPrimary)" />
+  </g>
+</svg>

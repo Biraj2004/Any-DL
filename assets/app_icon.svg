@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background Gradient: Deep Void Midnight to Rich Indigo -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="50%" stop-color="#090D16" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+
+    <!-- Ambient Glow Gradient -->
+    <radialGradient id="ambientGlow" cx="50%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.35" />
+      <stop offset="60%" stop-color="#06B6D4" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Primary Chevron Ribbon: Electric Cyan to Vivid Indigo -->
+    <linearGradient id="primaryRibbon" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="35%" stop-color="#6366F1" />
+      <stop offset="75%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#4F46E5" />
+    </linearGradient>
+
+    <!-- Secondary Arrow / Download Core: Radiant Mint-Cyan to Glacier Blue -->
+    <linearGradient id="coreArrow" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="40%" stop-color="#A5F3FC" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+
+    <!-- Outer Rim Stroke -->
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0.1" />
+    </linearGradient>
+
+    <!-- Drop Shadow Filter for Layered Depth -->
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#000000" flood-opacity="0.6" />
+    </filter>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Squircle Canvas (Continuous curvature radius 112px on 512px canvas) -->
+  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#bgGrad)" />
+  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#ambientGlow)" />
+  <rect x="2" y="2" width="508" height="508" rx="114" ry="114" fill="none" stroke="url(#rimStroke)" stroke-width="2.5" />
+
+  <!-- Central Dynamic Monogram: Precision "A" Arch with Integrated Downward Arrow -->
+  <g filter="url(#shadow)" transform="translate(0, 4)">
+    <!-- Outer Kinetic Ribbon Arch (Forms the geometric 'A' & dynamic wing envelope) -->
+    <path d="M 148 268
+             C 148 200, 196 148, 256 148
+             C 316 148, 364 200, 364 268
+             L 364 286
+             C 364 298, 354 308, 342 308
+             L 326 308
+             C 314 308, 304 298, 304 286
+             L 304 268
+             C 304 228, 282 202, 256 202
+             C 230 202, 208 228, 208 268
+             L 208 286
+             C 208 298, 198 308, 186 308
+             L 170 308
+             C 158 308, 148 298, 148 286
+             Z"
+          fill="url(#primaryRibbon)" />
+
+    <!-- Core Dynamic Downward Download Arrow (Sculpted with aerodynamic bevels) -->
+    <path d="M 256 388
+             L 174 292
+             C 166 282, 172 268, 186 268
+             L 226 268
+             L 226 132
+             C 226 122, 234 114, 244 114
+             L 268 114
+             C 278 114, 286 122, 286 132
+             L 286 268
+             L 326 268
+             C 340 268, 346 282, 338 292
+             Z"
+          fill="url(#coreArrow)" />
+
+    <!-- Bottom Catch/Base Bar (Grounding cradle anchor) -->
+    <path d="M 164 412
+             C 164 402, 172 394, 182 394
+             L 330 394
+             C 340 394, 348 402, 348 412
+             L 348 416
+             C 348 426, 340 434, 330 434
+             L 182 434
+             C 172 434, 164 426, 164 416
+             Z"
+          fill="url(#primaryRibbon)"
+          opacity="0.9" />
+  </g>
+</svg>
