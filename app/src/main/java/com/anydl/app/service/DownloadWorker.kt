@@ -30,6 +30,24 @@ class DownloadWorker(
         const val KEY_TITLE = "key_title"
     }
 
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val downloadId = inputData.getString(KEY_DOWNLOAD_ID) ?: "default"
+        val title = inputData.getString(KEY_TITLE) ?: "Media"
+        val progressNotifId = downloadId.hashCode()
+
+        val initialNotification = notificationHelper.buildProgressNotification(
+            title = title,
+            progress = 0,
+            isIndeterminate = true
+        ).build()
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(progressNotifId, initialNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(progressNotifId, initialNotification)
+        }
+    }
+
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val downloadId = inputData.getString(KEY_DOWNLOAD_ID) ?: return@withContext Result.failure()
         val mediaUrl = inputData.getString(KEY_MEDIA_URL) ?: return@withContext Result.failure()
@@ -43,7 +61,8 @@ class DownloadWorker(
             MediaType.VIDEO
         }
 
-        val notificationId = downloadId.hashCode()
+        val progressNotifId = downloadId.hashCode()
+        val alertNotifId = (downloadId + "_alert").hashCode()
 
         // Set Foreground Service with initial connecting notification
         val initialNotification = notificationHelper.buildProgressNotification(
@@ -53,9 +72,9 @@ class DownloadWorker(
         ).build()
 
         val foregroundInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(notificationId, initialNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            ForegroundInfo(progressNotifId, initialNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
-            ForegroundInfo(notificationId, initialNotification)
+            ForegroundInfo(progressNotifId, initialNotification)
         }
         setForeground(foregroundInfo)
 
@@ -68,7 +87,8 @@ class DownloadWorker(
             val response = NetworkClient.client.newCall(request).execute()
             if (!response.isSuccessful) {
                 database.downloadDao().markFailed(downloadId, "HTTP ${response.code}")
-                notificationHelper.showFailureNotification(notificationId, title, "HTTP ${response.code}")
+                notificationHelper.cancel(progressNotifId)
+                notificationHelper.showFailureNotification(alertNotifId, title, "HTTP ${response.code}")
                 return@withContext Result.failure()
             }
 
@@ -84,10 +104,10 @@ class DownloadWorker(
                 mediaType = mediaType,
                 onProgress = { written ->
                     if (totalBytes > 0) {
-                        val progressPercent = ((written * 100) / totalBytes).toInt()
+                        val progressPercent = ((written * 100) / totalBytes).toInt().coerceIn(0, 100)
                         if (progressPercent > lastReportedPercent) {
                             lastReportedPercent = progressPercent
-                            // Update Notification with exact byte counts
+                            // Update Notification smoothly in tray
                             val updatedNotif = notificationHelper.buildProgressNotification(
                                 title = title,
                                 progress = progressPercent,
@@ -95,12 +115,7 @@ class DownloadWorker(
                                 downloadedBytes = written
                             ).build()
 
-                            val updatedFg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                ForegroundInfo(notificationId, updatedNotif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                            } else {
-                                ForegroundInfo(notificationId, updatedNotif)
-                            }
-                            setForegroundAsync(updatedFg)
+                            notificationHelper.notify(progressNotifId, updatedNotif)
                         }
                     }
                 }
@@ -112,9 +127,12 @@ class DownloadWorker(
                 uri = saveResult.uri.toString()
             )
 
-            // Show persistent finished notification with Gallery PendingIntent
+            // Cancel the ongoing progress notification
+            notificationHelper.cancel(progressNotifId)
+
+            // Show persistent finished notification with separate alert ID so WorkManager does not clear it
             notificationHelper.showCompletionNotification(
-                id = notificationId,
+                id = alertNotifId,
                 title = title,
                 uriString = saveResult.uri.toString(),
                 mediaType = mediaType
@@ -123,7 +141,8 @@ class DownloadWorker(
             Result.success()
         } catch (e: Exception) {
             database.downloadDao().markFailed(downloadId, e.message ?: "Download failed")
-            notificationHelper.showFailureNotification(notificationId, title, e.message ?: "Failed")
+            notificationHelper.cancel(progressNotifId)
+            notificationHelper.showFailureNotification(alertNotifId, title, e.message ?: "Failed")
             Result.failure()
         }
     }

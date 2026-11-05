@@ -1,5 +1,6 @@
 package com.anydl.app.service
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,8 +10,11 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
+import com.anydl.app.MainActivity
 import com.anydl.app.R
 import com.anydl.app.core.model.MediaType
+import java.io.File
 
 class DownloadNotificationHelper(private val context: Context) {
 
@@ -19,6 +23,7 @@ class DownloadNotificationHelper(private val context: Context) {
     companion object {
         const val CHANNEL_PROGRESS_ID = "anydl_download_progress"
         const val CHANNEL_COMPLETE_ID = "anydl_download_complete"
+        const val GROUP_KEY_DOWNLOADS = "com.anydl.app.DOWNLOADS"
     }
 
     init {
@@ -58,6 +63,18 @@ class DownloadNotificationHelper(private val context: Context) {
         }
     }
 
+    fun notify(id: Int, notification: Notification) {
+        try {
+            notificationManager.notify(id, notification)
+        } catch (_: Exception) {}
+    }
+
+    fun cancel(id: Int) {
+        try {
+            notificationManager.cancel(id)
+        } catch (_: Exception) {}
+    }
+
     /**
      * Builds ongoing realtime progress notification for a specific media item.
      * Non-swipeable while transferring (setOngoing = true).
@@ -71,9 +88,9 @@ class DownloadNotificationHelper(private val context: Context) {
         isIndeterminate: Boolean = false
     ): NotificationCompat.Builder {
         val contentText = if (isIndeterminate) {
-            "Connecting to stream…"
+            "Any DL is downloading..."
         } else if (totalBytes > 0) {
-            "$progress% (${formatBytes(downloadedBytes)} of ${formatBytes(totalBytes)})"
+            "$progress% (${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)})"
         } else {
             "$progress%"
         }
@@ -84,14 +101,27 @@ class DownloadNotificationHelper(private val context: Context) {
             null
         }
 
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openAppPendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         return NotificationCompat.Builder(context, CHANNEL_PROGRESS_ID)
             .setSmallIcon(R.drawable.ic_notification_stat)
             .setLargeIcon(largeIcon)
-            .setContentTitle("Downloading $title")
+            .setSubText("Any DL")
+            .setContentTitle(title)
             .setContentText(contentText)
             .setProgress(100, progress, isIndeterminate)
             .setOngoing(true)
             .setAutoCancel(false)
+            .setGroup(GROUP_KEY_DOWNLOADS)
+            .setContentIntent(openAppPendingIntent)
             .setOnlyAlertOnce(true)
             .setVibrate(null)
             .setSound(null)
@@ -99,7 +129,8 @@ class DownloadNotificationHelper(private val context: Context) {
 
     /**
      * Shows media-specific completion notification.
-     * Swipe-dismissible after completion (setOngoing = false, setAutoCancel = true).
+     * Uses a distinct notification ID separate from the foreground worker ID so WorkManager doesn't clear it.
+     * Persists in tray until user taps or swipes (setOngoing = false, setAutoCancel = true).
      * Single tap directly opens the file in device default Gallery or Media Player.
      */
     fun showCompletionNotification(
@@ -119,11 +150,13 @@ class DownloadNotificationHelper(private val context: Context) {
         val notification = NotificationCompat.Builder(context, CHANNEL_COMPLETE_ID)
             .setSmallIcon(R.drawable.ic_notification_stat)
             .setLargeIcon(largeIcon)
+            .setSubText("Any DL")
             .setContentTitle(title)
             .setContentText("Download finished. Tap to open.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("Download finished. Tap to open in Gallery."))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Download finished. Tap to open."))
             .setOngoing(false)
             .setAutoCancel(true)
+            .setGroup(GROUP_KEY_DOWNLOADS)
             .setContentIntent(pendingIntent)
             .setOnlyAlertOnce(true)
             .setVibrate(null)
@@ -155,11 +188,13 @@ class DownloadNotificationHelper(private val context: Context) {
         val notification = NotificationCompat.Builder(context, CHANNEL_COMPLETE_ID)
             .setSmallIcon(R.drawable.ic_notification_stat)
             .setLargeIcon(largeIcon)
+            .setSubText("Any DL")
             .setContentTitle(title)
             .setContentText("Already downloaded. Tap to open.")
             .setStyle(NotificationCompat.BigTextStyle().bigText("This media is already downloaded.\nTap to open in Gallery."))
             .setOngoing(false)
             .setAutoCancel(true)
+            .setGroup(GROUP_KEY_DOWNLOADS)
             .setContentIntent(pendingIntent)
             .setOnlyAlertOnce(true)
             .setVibrate(null)
@@ -183,10 +218,12 @@ class DownloadNotificationHelper(private val context: Context) {
         val notification = NotificationCompat.Builder(context, CHANNEL_COMPLETE_ID)
             .setSmallIcon(R.drawable.ic_notification_stat)
             .setLargeIcon(largeIcon)
+            .setSubText("Any DL")
             .setContentTitle(title)
             .setContentText("Download failed: $error")
             .setOngoing(false)
             .setAutoCancel(true)
+            .setGroup(GROUP_KEY_DOWNLOADS)
             .setOnlyAlertOnce(true)
             .setVibrate(null)
             .setSound(null)
@@ -198,7 +235,18 @@ class DownloadNotificationHelper(private val context: Context) {
     private fun createViewPendingIntent(requestCode: Int, uriString: String, mediaType: MediaType): PendingIntent? {
         if (uriString.isBlank()) return null
         return try {
-            val uri = Uri.parse(uriString)
+            val uri = if (uriString.startsWith("content://")) {
+                Uri.parse(uriString)
+            } else {
+                val cleanPath = uriString.removePrefix("file://")
+                val file = File(cleanPath)
+                if (file.exists()) {
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                } else {
+                    Uri.parse(uriString)
+                }
+            }
+
             val mimeType = when (mediaType) {
                 MediaType.VIDEO -> "video/*"
                 MediaType.IMAGE, MediaType.CAROUSEL -> "image/*"

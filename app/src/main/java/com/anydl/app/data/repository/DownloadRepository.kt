@@ -6,6 +6,7 @@ import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.anydl.app.core.database.AnyDlDatabase
 import com.anydl.app.core.database.entity.DownloadEntity
@@ -112,7 +113,7 @@ class DownloadRepository(private val context: Context) {
             // Check duplication first
             val existing = checkAlreadyDownloaded(mediaItem.downloadUrl)
             if (existing != null && !existing.localUri.isNullOrBlank()) {
-                val notifId = mediaItem.downloadUrl.hashCode()
+                val notifId = (mediaItem.downloadUrl + "_alert").hashCode()
                 notificationHelper.showAlreadyDownloadedNotification(
                     id = notifId,
                     title = title,
@@ -155,6 +156,7 @@ class DownloadRepository(private val context: Context) {
                 .build()
 
             val workRequest = OneTimeWorkRequestBuilder<DownloadWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .setConstraints(constraints)
                 .setInputData(inputData)
                 .addTag("anydl_download")

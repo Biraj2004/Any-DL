@@ -87,7 +87,15 @@ object MediaStoreSaver {
             // Trigger MediaScanner
             MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf(mimeType), null)
 
-            val uri = Uri.fromFile(targetFile)
+            val uri = try {
+                androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    targetFile
+                )
+            } catch (_: Exception) {
+                Uri.fromFile(targetFile)
+            }
             val displayPath = "Phone Storage/Download/Any DL Downloads/${subFolder.name}/$filename"
             return SaveResult(uri = uri, filePath = targetFile.absolutePath, displayPath = displayPath)
         }
