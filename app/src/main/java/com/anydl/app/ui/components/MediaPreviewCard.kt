@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
@@ -278,25 +279,27 @@ fun MediaPreviewCard(
                                 )
                             }
 
-                            // Checkbox Badge (Top-Right)
+                            // Selection Indicator Badge (Top-Right: Solid white tick on circular badge)
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(6.dp)
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.5f))
+                                    .border(
+                                        width = if (isSelected) 0.dp else 1.5.dp,
+                                        color = Color.White.copy(alpha = 0.9f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = Icons.Default.CheckCircle,
+                                        imageVector = Icons.Default.Check,
                                         contentDescription = "Selected",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Circle,
-                                        contentDescription = "Not selected",
-                                        tint = Color.White.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(24.dp)
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -476,10 +479,10 @@ fun MediaPreviewCard(
             }
 
             val buttonText = when {
-                isMulti && selectedItems.isEmpty() -> "Select items to download"
-                isMulti -> "Download (${selectedItems.size} Selected)"
-                selectedDownloadType == SelectedDownloadType.AUDIO -> "Download MP3 Audio"
-                isVideo -> "Download HD Video (MP4)"
+                isMulti && selectedItems.isEmpty() -> "Select Items"
+                isMulti -> "Download (${selectedItems.size})"
+                selectedDownloadType == SelectedDownloadType.AUDIO -> "Download Audio"
+                isVideo -> "Download Video"
                 else -> "Download Photo"
             }
 

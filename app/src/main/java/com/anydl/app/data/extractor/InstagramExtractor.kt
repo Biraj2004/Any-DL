@@ -21,32 +21,20 @@ class InstagramExtractor : MediaExtractor {
     companion object {
         private const val CRAWLER_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
         private const val GOOGLEBOT_UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
-        private const val IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
     }
 
     override suspend fun extract(url: String, cookieHeader: String?): Result<PostMetadata> = withContext(Dispatchers.IO) {
-        var shortcode = PlatformClassifier.extractShortcodeOrId(url, Platform.INSTAGRAM)
-        var resolvedUrl = url
+        val resolvedUrl = resolveCanonicalUrl(url)
+        val shortcode = PlatformClassifier.extractShortcodeOrId(resolvedUrl, Platform.INSTAGRAM)
+            ?: PlatformClassifier.extractShortcodeOrId(url, Platform.INSTAGRAM)
 
-        // Fast redirect resolution if URL is an obscured or share link
-        if (shortcode == null && (url.contains("instagram.com") || url.contains("instagr.am"))) {
-            try {
-                val req = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
-                    .build()
-                NetworkClient.client.newCall(req).execute().use { resp ->
-                    val finalUrl = resp.request.url.toString()
-                    shortcode = PlatformClassifier.extractShortcodeOrId(finalUrl, Platform.INSTAGRAM)
-                    if (shortcode != null) {
-                        resolvedUrl = finalUrl
-                    }
-                }
-            } catch (_: Exception) {}
-        }
-
-        val finalCode = shortcode
-            ?: return@withContext Result.failure(IllegalArgumentException("Could not extract Instagram shortcode from: $url"))
+        val finalCode = shortcode ?: run {
+            val parts = resolvedUrl.split("/").filter { it.isNotBlank() }
+            val pIdx = parts.indexOfFirst { it == "p" || it == "reel" || it == "reels" }
+            if (pIdx != -1 && pIdx < parts.size - 1) parts[pIdx + 1] else null
+        } ?: return@withContext Result.failure(
+            IllegalArgumentException("Could not extract Instagram shortcode from URL: $url")
+        )
 
         val targetEndpoints = if (resolvedUrl.contains("/p/")) {
             listOf(
@@ -60,35 +48,63 @@ class InstagramExtractor : MediaExtractor {
             )
         }
 
+        var singlePhotoFallback: PostMetadata? = null
+
         // Strategy 1: Meta Crawler SSR Extraction with User-Agent Fallback
         for (targetUrl in targetEndpoints) {
             val crawlerResult = extractViaCrawlerSsr(finalCode, targetUrl, CRAWLER_UA)
             if (crawlerResult.isSuccess) {
-                return@withContext crawlerResult
+                val metadata = crawlerResult.getOrNull()
+                if (metadata != null && (metadata.mediaItems.size > 1 || metadata.mediaItems.firstOrNull()?.type == MediaType.VIDEO)) {
+                    return@withContext crawlerResult
+                }
+                if (singlePhotoFallback == null && metadata != null) {
+                    singlePhotoFallback = metadata
+                }
             }
 
             val botResult = extractViaCrawlerSsr(finalCode, targetUrl, GOOGLEBOT_UA)
             if (botResult.isSuccess) {
-                return@withContext botResult
+                val metadata = botResult.getOrNull()
+                if (metadata != null && (metadata.mediaItems.size > 1 || metadata.mediaItems.firstOrNull()?.type == MediaType.VIDEO)) {
+                    return@withContext botResult
+                }
+                if (singlePhotoFallback == null && metadata != null) {
+                    singlePhotoFallback = metadata
+                }
             }
         }
 
-        // Strategy 2: Modern Polaris Logged-Out GraphQL Query
+        // Strategy 2: Modern Polaris Logged-Out GraphQL Query (Handles collaborative & multi-slide carousels)
         val polarisResult = extractViaPolarisGraphQl(finalCode, targetEndpoints.first())
         if (polarisResult.isSuccess) {
-            return@withContext polarisResult
+            val metadata = polarisResult.getOrNull()
+            if (metadata != null && (metadata.mediaItems.size > 1 || singlePhotoFallback == null)) {
+                return@withContext polarisResult
+            }
         }
 
         // Strategy 3: Instagram Private API Media Info Fallback
         val apiResult = extractViaMediaInfoApi(finalCode, targetEndpoints.first())
         if (apiResult.isSuccess) {
-            return@withContext apiResult
+            val metadata = apiResult.getOrNull()
+            if (metadata != null && (metadata.mediaItems.size > 1 || singlePhotoFallback == null)) {
+                return@withContext apiResult
+            }
         }
 
         // Strategy 4: Standard Web Info GraphQL (with cookies if available)
         val webInfoResult = extractViaWebInfoGraphQl(finalCode, targetEndpoints.first(), cookieHeader)
         if (webInfoResult.isSuccess) {
-            return@withContext webInfoResult
+            val metadata = webInfoResult.getOrNull()
+            if (metadata != null && (metadata.mediaItems.size > 1 || singlePhotoFallback == null)) {
+                return@withContext webInfoResult
+            }
+        }
+
+        // If a valid single photo was extracted during SSR fallback, return it gracefully
+        if (singlePhotoFallback != null) {
+            return@withContext Result.success(singlePhotoFallback)
         }
 
         return@withContext Result.failure(
@@ -98,7 +114,6 @@ class InstagramExtractor : MediaExtractor {
 
     /**
      * Strategy 1: Server-Side Rendered (SSR) Extraction.
-     * Serves OpenGraph metadata and progressive CDN MP4 streams without authentication.
      */
     private fun extractViaCrawlerSsr(shortcode: String, canonicalUrl: String, userAgent: String): Result<PostMetadata> {
         try {
@@ -124,7 +139,7 @@ class InstagramExtractor : MediaExtractor {
                 val rawImageUrl = if (imageMatcher.find()) imageMatcher.group(1) else null
                 val cleanImageUrl = rawImageUrl?.let { cleanEscapedUrl(it) }
 
-                // Author name extraction: e.g. "Author on Instagram: \"Caption\""
+                // Author name extraction: e.g. "Author on Instagram: \"Caption\"" or "Author and 2 others on Instagram: ..."
                 val author = if (cleanTitle.contains(" on Instagram:")) {
                     cleanTitle.substringBefore(" on Instagram:").trim()
                 } else if (cleanTitle.contains(":")) {
@@ -141,64 +156,52 @@ class InstagramExtractor : MediaExtractor {
 
                 val mediaItems = mutableListOf<MediaItem>()
 
-                // 2. Priority A: Extract Carousel Multi-Items if present
-                val carouselArray = extractJsonArray(html, "carousel_media")
-                    ?: extractJsonArray(html, "edge_sidecar_to_children")
-
-                if (carouselArray != null && carouselArray.length() > 0) {
-                    for (i in 0 until carouselArray.length()) {
-                        val itemObj = carouselArray.optJSONObject(i) ?: continue
-                        val nodeObj = itemObj.optJSONObject("node") ?: itemObj
-
-                        val vVers = nodeObj.optJSONArray("video_versions")
-                        if (vVers != null && vVers.length() > 0) {
-                            val vUrl = cleanEscapedUrl(vVers.getJSONObject(0).optString("url", ""))
-                            val pUrl = nodeObj.optJSONObject("image_versions2")
-                                ?.optJSONArray("candidates")
-                                ?.optJSONObject(0)
-                                ?.optString("url")
-                                ?.let { cleanEscapedUrl(it) }
-
-                            if (vUrl.isNotBlank()) {
-                                mediaItems.add(
-                                    MediaItem(
-                                        id = "ig_c_${shortcode}_${i + 1}",
-                                        downloadUrl = vUrl,
-                                        previewUrl = pUrl ?: cleanImageUrl,
-                                        type = MediaType.VIDEO,
-                                        qualityLabel = "Slide ${i + 1} (Video)",
-                                        filename = "AnyDL_Instagram_${shortcode}_slide_${i + 1}.mp4"
-                                    )
-                                )
+                // 2. Priority A: Extract Carousel Multi-Items from embedded JSON scripts
+                val scriptRegex = Regex("""<script[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
+                for (m in scriptRegex.findAll(html)) {
+                    val content = m.groupValues[1]
+                    if (content.contains("carousel_media") || content.contains("edge_sidecar_to_children") || content.contains("xdt_shortcode_media")) {
+                        try {
+                            val json = JSONObject(content)
+                            val container = findMediaContainer(json, shortcode)
+                            if (container != null) {
+                                val items = extractMediaListFromJson(container, shortcode, cleanImageUrl)
+                                if (items.size > 1) {
+                                    mediaItems.addAll(items)
+                                    break
+                                }
                             }
-                        } else {
-                            val candidates = nodeObj.optJSONObject("image_versions2")?.optJSONArray("candidates")
-                            val displayUrl = nodeObj.optString("display_url", "")
-                            val imgUrl = if (candidates != null && candidates.length() > 0) {
-                                cleanEscapedUrl(candidates.getJSONObject(0).optString("url", ""))
-                            } else if (displayUrl.isNotBlank()) {
-                                cleanEscapedUrl(displayUrl)
-                            } else {
-                                ""
-                            }
+                        } catch (_: Exception) {}
+                    }
+                }
 
-                            if (imgUrl.isNotBlank()) {
-                                mediaItems.add(
-                                    MediaItem(
-                                        id = "ig_c_${shortcode}_${i + 1}",
-                                        downloadUrl = imgUrl,
-                                        previewUrl = imgUrl,
-                                        type = MediaType.IMAGE,
-                                        qualityLabel = "Slide ${i + 1}",
-                                        filename = "AnyDL_Instagram_${shortcode}_slide_${i + 1}.jpg"
-                                    )
-                                )
-                            }
+                // 3. Priority B: Balanced JSON array extraction for carousel_media or edge_sidecar_to_children
+                if (mediaItems.isEmpty()) {
+                    val carouselArray = extractJsonArray(html, "carousel_media")
+                    if (carouselArray != null && carouselArray.length() > 0) {
+                        for (i in 0 until carouselArray.length()) {
+                            val itemObj = carouselArray.optJSONObject(i) ?: continue
+                            val nodeObj = itemObj.optJSONObject("node") ?: itemObj
+                            val slide = parseMediaSlide(nodeObj, shortcode, i + 1, cleanImageUrl)
+                            if (slide != null) mediaItems.add(slide)
                         }
                     }
                 }
 
-                // 3. Priority B: Single Video/Reel from JSON "video_versions"
+                // Check edge_sidecar_to_children with edges
+                if (mediaItems.isEmpty()) {
+                    val edgesArray = extractEdgesArray(html)
+                    if (edgesArray != null && edgesArray.length() > 0) {
+                        for (i in 0 until edgesArray.length()) {
+                            val edge = edgesArray.optJSONObject(i) ?: continue
+                            val node = edge.optJSONObject("node") ?: edge
+                            val slide = parseMediaSlide(node, shortcode, i + 1, cleanImageUrl)
+                            if (slide != null) mediaItems.add(slide)
+                        }
+                    }
+                }
+
+                // 4. Priority C: Single Video/Reel from JSON "video_versions"
                 if (mediaItems.isEmpty()) {
                     val videoArray = extractJsonArray(html, "video_versions")
                     if (videoArray != null && videoArray.length() > 0) {
@@ -219,7 +222,7 @@ class InstagramExtractor : MediaExtractor {
                     }
                 }
 
-                // 4. Priority C: Regex search for Progressive MP4 CDN streams
+                // 5. Priority D: Regex search for Progressive MP4 CDN streams
                 if (mediaItems.isEmpty()) {
                     val mp4Pattern = Pattern.compile("https?:(?:/|\\\\/)+[^\"'\\s<>]+\\.mp4(?:\\?[^\"'\\s<>]*)?")
                     val mp4Matcher = mp4Pattern.matcher(html)
@@ -234,7 +237,6 @@ class InstagramExtractor : MediaExtractor {
                     }
 
                     if (candidateMp4s.isNotEmpty()) {
-                        // Prioritize progressive streams with efg and vencode_tag (guarantees combined H.264 + AAC without auth)
                         val bestVideoUrl = candidateMp4s.firstOrNull {
                             it.contains("efg=") && (it.contains("xpv_progressive") || it.contains("eyJ2ZW5jb2RlX3RhZyI") || it.contains("Inhwdl9wcm9ncmVzc2l2ZS"))
                         } ?: candidateMp4s.firstOrNull {
@@ -258,7 +260,7 @@ class InstagramExtractor : MediaExtractor {
                     }
                 }
 
-                // 5. Priority D: Single Photo fallback
+                // 6. Priority E: Single Photo fallback
                 if (mediaItems.isEmpty() && cleanImageUrl != null) {
                     mediaItems.add(
                         MediaItem(
@@ -287,7 +289,7 @@ class InstagramExtractor : MediaExtractor {
                     )
                 }
 
-                return Result.failure(Exception("No media streams located in SSR response"))
+                return Result.failure(Exception("No downloadable media found in Instagram HTML"))
             }
         } catch (e: Exception) {
             return Result.failure(e)
@@ -295,53 +297,7 @@ class InstagramExtractor : MediaExtractor {
     }
 
     /**
-     * Extracts balanced JSON array string for a given key from raw HTML.
-     */
-    private fun extractJsonArray(source: String, key: String): JSONArray? {
-        val searchPatterns = listOf("\"$key\":[", "\\\"$key\\\":[")
-        var startIdx = -1
-        var searchKeyLen = 0
-
-        for (pattern in searchPatterns) {
-            val idx = source.indexOf(pattern)
-            if (idx != -1) {
-                startIdx = idx
-                searchKeyLen = pattern.length
-                break
-            }
-        }
-
-        if (startIdx == -1) return null
-        val arrayStart = startIdx + searchKeyLen - 1
-        var depth = 0
-        var endIdx = -1
-
-        for (i in arrayStart until source.length) {
-            val c = source[i]
-            if (c == '[') depth++
-            else if (c == ']') {
-                depth--
-                if (depth == 0) {
-                    endIdx = i + 1
-                    break
-                }
-            }
-            if (i - arrayStart > 500000) break
-        }
-
-        if (endIdx != -1) {
-            return try {
-                val raw = source.substring(arrayStart, endIdx).replace("\\/", "/")
-                JSONArray(raw)
-            } catch (_: Exception) {
-                null
-            }
-        }
-        return null
-    }
-
-    /**
-     * Strategy 2: Modern Polaris Logged-Out GraphQL Query
+     * Strategy 2: Modern Polaris Logged-Out GraphQL Query.
      */
     private fun extractViaPolarisGraphQl(shortcode: String, canonicalUrl: String): Result<PostMetadata> {
         try {
@@ -381,30 +337,19 @@ class InstagramExtractor : MediaExtractor {
                 val polarisMedia = data.optJSONObject("xig_polaris_media") ?: return Result.failure(Exception("Missing polaris_media"))
                 val info = polarisMedia.optJSONObject("if_not_gated_logged_out") ?: return Result.failure(Exception("Content gated"))
 
-                val mediaItems = mutableListOf<MediaItem>()
-                val videoVersions = info.optJSONArray("video_versions")
-                if (videoVersions != null && videoVersions.length() > 0) {
-                    val bestVideo = videoVersions.getJSONObject(0)
-                    mediaItems.add(
-                        MediaItem(
-                            id = "ig_video_${shortcode}",
-                            downloadUrl = bestVideo.getString("url"),
-                            previewUrl = info.optJSONObject("image_versions2")?.optJSONArray("candidates")?.optJSONObject(0)?.optString("url"),
-                            type = MediaType.VIDEO,
-                            qualityLabel = "${bestVideo.optInt("width", 720)}p",
-                            filename = "AnyDL_Instagram_${shortcode}.mp4"
-                        )
-                    )
-                }
-
+                val mediaItems = extractMediaListFromJson(info, shortcode, null)
                 if (mediaItems.isNotEmpty()) {
                     val owner = info.optJSONObject("owner")
+                    val authorName = owner?.optString("full_name")?.ifBlank { null }
+                        ?: owner?.optString("username")
+                        ?: "Instagram User"
+
                     return Result.success(
                         PostMetadata(
                             id = shortcode,
                             platform = Platform.INSTAGRAM,
                             originalUrl = canonicalUrl,
-                            authorName = owner?.optString("full_name") ?: owner?.optString("username") ?: "Instagram User",
+                            authorName = authorName,
                             authorHandle = owner?.optString("username") ?: "",
                             authorAvatarUrl = owner?.optString("profile_pic_url"),
                             caption = info.optJSONObject("caption")?.optString("text") ?: "",
@@ -444,32 +389,20 @@ class InstagramExtractor : MediaExtractor {
                 if (items.length() == 0) return Result.failure(Exception("Items empty"))
 
                 val item = items.getJSONObject(0)
-                val mediaItems = mutableListOf<MediaItem>()
-
-                val videoVersions = item.optJSONArray("video_versions")
-                if (videoVersions != null && videoVersions.length() > 0) {
-                    val bestVideo = videoVersions.getJSONObject(0)
-                    val previewUrl = item.optJSONObject("image_versions2")?.optJSONArray("candidates")?.optJSONObject(0)?.optString("url")
-                    mediaItems.add(
-                        MediaItem(
-                            id = "ig_video_${shortcode}",
-                            downloadUrl = bestVideo.getString("url"),
-                            previewUrl = previewUrl,
-                            type = MediaType.VIDEO,
-                            qualityLabel = "${bestVideo.optInt("width", 720)}p",
-                            filename = "AnyDL_Instagram_${shortcode}.mp4"
-                        )
-                    )
-                }
+                val mediaItems = extractMediaListFromJson(item, shortcode, null)
 
                 if (mediaItems.isNotEmpty()) {
                     val user = item.optJSONObject("user")
+                    val authorName = user?.optString("full_name")?.ifBlank { null }
+                        ?: user?.optString("username")
+                        ?: "Instagram User"
+
                     return Result.success(
                         PostMetadata(
                             id = shortcode,
                             platform = Platform.INSTAGRAM,
                             originalUrl = canonicalUrl,
-                            authorName = user?.optString("full_name") ?: user?.optString("username") ?: "Instagram User",
+                            authorName = authorName,
                             authorHandle = user?.optString("username") ?: "",
                             authorAvatarUrl = user?.optString("profile_pic_url"),
                             caption = item.optJSONObject("caption")?.optString("text") ?: "",
@@ -517,30 +450,19 @@ class InstagramExtractor : MediaExtractor {
                 val data = rootJson.optJSONObject("data") ?: return Result.failure(Exception("No data"))
                 val media = data.optJSONObject("xdt_api__v1__media__shortcode__web_info") ?: return Result.failure(Exception("Media not found"))
 
-                val mediaItems = mutableListOf<MediaItem>()
-                val videoVersions = media.optJSONArray("video_versions")
-                if (videoVersions != null && videoVersions.length() > 0) {
-                    val best = videoVersions.getJSONObject(0)
-                    mediaItems.add(
-                        MediaItem(
-                            id = "ig_video_${shortcode}",
-                            downloadUrl = best.getString("url"),
-                            previewUrl = media.optJSONObject("image_versions2")?.optJSONArray("candidates")?.optJSONObject(0)?.optString("url"),
-                            type = MediaType.VIDEO,
-                            qualityLabel = "${best.optInt("width", 720)}p",
-                            filename = "AnyDL_Instagram_${shortcode}.mp4"
-                        )
-                    )
-                }
-
+                val mediaItems = extractMediaListFromJson(media, shortcode, null)
                 if (mediaItems.isNotEmpty()) {
                     val owner = media.optJSONObject("owner")
+                    val authorName = owner?.optString("full_name")?.ifBlank { null }
+                        ?: owner?.optString("username")
+                        ?: "Instagram User"
+
                     return Result.success(
                         PostMetadata(
                             id = shortcode,
                             platform = Platform.INSTAGRAM,
                             originalUrl = canonicalUrl,
-                            authorName = owner?.optString("full_name") ?: owner?.optString("username") ?: "Instagram User",
+                            authorName = authorName,
                             authorHandle = owner?.optString("username") ?: "",
                             caption = media.optJSONObject("caption")?.optString("text") ?: "",
                             mediaItems = mediaItems
@@ -552,6 +474,236 @@ class InstagramExtractor : MediaExtractor {
         } catch (e: Exception) {
             return Result.failure(e)
         }
+    }
+
+    private fun extractMediaListFromJson(container: JSONObject, shortcode: String, fallbackPreview: String?): List<MediaItem> {
+        val mediaItems = mutableListOf<MediaItem>()
+
+        // 1. Check carousel_media array
+        val carouselArray = container.optJSONArray("carousel_media")
+        if (carouselArray != null && carouselArray.length() > 0) {
+            for (i in 0 until carouselArray.length()) {
+                val itemObj = carouselArray.optJSONObject(i) ?: continue
+                val nodeObj = itemObj.optJSONObject("node") ?: itemObj
+                val item = parseMediaSlide(nodeObj, shortcode, i + 1, fallbackPreview)
+                if (item != null) mediaItems.add(item)
+            }
+            if (mediaItems.isNotEmpty()) return mediaItems
+        }
+
+        // 2. Check edge_sidecar_to_children edges
+        val sidecar = container.optJSONObject("edge_sidecar_to_children")
+        val edges = sidecar?.optJSONArray("edges")
+        if (edges != null && edges.length() > 0) {
+            for (i in 0 until edges.length()) {
+                val edge = edges.optJSONObject(i) ?: continue
+                val node = edge.optJSONObject("node") ?: edge
+                val item = parseMediaSlide(node, shortcode, i + 1, fallbackPreview)
+                if (item != null) mediaItems.add(item)
+            }
+            if (mediaItems.isNotEmpty()) return mediaItems
+        }
+
+        // 3. Single video post
+        val videoVersions = container.optJSONArray("video_versions")
+        if (videoVersions != null && videoVersions.length() > 0) {
+            var bestVideoUrl: String? = null
+            var maxRes = 0
+            for (i in 0 until videoVersions.length()) {
+                val vObj = videoVersions.getJSONObject(i)
+                val w = vObj.optInt("width", 0)
+                val h = vObj.optInt("height", 0)
+                val u = vObj.optString("url")
+                if (u.isNotBlank() && (w * h >= maxRes || bestVideoUrl == null)) {
+                    maxRes = w * h
+                    bestVideoUrl = u
+                }
+            }
+            if (bestVideoUrl != null) {
+                val preview = container.optJSONObject("image_versions2")
+                    ?.optJSONArray("candidates")?.optJSONObject(0)?.optString("url")
+                    ?: fallbackPreview
+
+                mediaItems.add(
+                    MediaItem(
+                        id = "ig_video_${shortcode}",
+                        downloadUrl = cleanEscapedUrl(bestVideoUrl),
+                        previewUrl = preview?.let { cleanEscapedUrl(it) },
+                        type = MediaType.VIDEO,
+                        qualityLabel = "HD Video",
+                        filename = "AnyDL_Instagram_${shortcode}.mp4"
+                    )
+                )
+                return mediaItems
+            }
+        }
+
+        // 4. Single photo post
+        val candidates = container.optJSONObject("image_versions2")?.optJSONArray("candidates")
+        val displayUrl = container.optString("display_url", "")
+        val imgUrl = if (candidates != null && candidates.length() > 0) {
+            candidates.getJSONObject(0).optString("url")
+        } else if (displayUrl.isNotBlank()) {
+            displayUrl
+        } else {
+            null
+        }
+
+        if (!imgUrl.isNullOrBlank()) {
+            val cleanImg = cleanEscapedUrl(imgUrl)
+            mediaItems.add(
+                MediaItem(
+                    id = "ig_img_${shortcode}",
+                    downloadUrl = cleanImg,
+                    previewUrl = cleanImg,
+                    type = MediaType.IMAGE,
+                    qualityLabel = "Original Quality",
+                    filename = "AnyDL_Instagram_${shortcode}.jpg"
+                )
+            )
+        }
+
+        return mediaItems
+    }
+
+    private fun parseMediaSlide(node: JSONObject, shortcode: String, slideIndex: Int, fallbackPreview: String?): MediaItem? {
+        val vVers = node.optJSONArray("video_versions")
+        val isVid = (vVers != null && vVers.length() > 0) || node.optBoolean("is_video", false) || node.has("video_url")
+
+        if (isVid) {
+            val vUrl = if (vVers != null && vVers.length() > 0) {
+                vVers.getJSONObject(0).optString("url")
+            } else {
+                node.optString("video_url")
+            }
+
+            val thumb = node.optJSONObject("image_versions2")
+                ?.optJSONArray("candidates")?.optJSONObject(0)?.optString("url")
+                ?: node.optString("display_url").ifBlank { null }
+                ?: fallbackPreview
+
+            if (vUrl.isNotBlank()) {
+                return MediaItem(
+                    id = "ig_c_${shortcode}_${slideIndex}",
+                    downloadUrl = cleanEscapedUrl(vUrl),
+                    previewUrl = thumb?.let { cleanEscapedUrl(it) },
+                    type = MediaType.VIDEO,
+                    qualityLabel = "Slide $slideIndex (Video)",
+                    filename = "AnyDL_Instagram_${shortcode}_slide_${slideIndex}.mp4"
+                )
+            }
+        } else {
+            val candidates = node.optJSONObject("image_versions2")?.optJSONArray("candidates")
+            val displayUrl = node.optString("display_url", "")
+            val imgUrl = if (candidates != null && candidates.length() > 0) {
+                candidates.getJSONObject(0).optString("url")
+            } else if (displayUrl.isNotBlank()) {
+                displayUrl
+            } else {
+                null
+            }
+
+            if (!imgUrl.isNullOrBlank()) {
+                val cleanImg = cleanEscapedUrl(imgUrl)
+                return MediaItem(
+                    id = "ig_c_${shortcode}_${slideIndex}",
+                    downloadUrl = cleanImg,
+                    previewUrl = cleanImg,
+                    type = MediaType.IMAGE,
+                    qualityLabel = "Slide $slideIndex",
+                    filename = "AnyDL_Instagram_${shortcode}_slide_${slideIndex}.jpg"
+                )
+            }
+        }
+        return null
+    }
+
+    private fun findMediaContainer(obj: Any?, shortcode: String): JSONObject? {
+        if (obj is JSONObject) {
+            if (obj.has("carousel_media") || obj.has("edge_sidecar_to_children") || (obj.has("shortcode") && obj.optString("shortcode") == shortcode)) {
+                return obj
+            }
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val child = obj.opt(key)
+                val res = findMediaContainer(child, shortcode)
+                if (res != null) return res
+            }
+        } else if (obj is JSONArray) {
+            for (i in 0 until obj.length()) {
+                val child = obj.opt(i)
+                val res = findMediaContainer(child, shortcode)
+                if (res != null) return res
+            }
+        }
+        return null
+    }
+
+    private fun extractEdgesArray(source: String): JSONArray? {
+        val pattern = Pattern.compile("[\\\\\"]*edge_sidecar_to_children[\\\\\"]*\\s*:\\s*\\{\\s*[\\\\\"]*edges[\\\\\"]*\\s*:\\s*\\[")
+        val matcher = pattern.matcher(source)
+        if (!matcher.find()) return null
+
+        val arrayStart = matcher.end() - 1
+        var depth = 0
+        var endIdx = -1
+
+        for (i in arrayStart until source.length) {
+            val c = source[i]
+            if (c == '[') depth++
+            else if (c == ']') {
+                depth--
+                if (depth == 0) {
+                    endIdx = i + 1
+                    break
+                }
+            }
+            if (i - arrayStart > 500000) break
+        }
+
+        if (endIdx != -1) {
+            return try {
+                val raw = source.substring(arrayStart, endIdx).replace("\\/", "/")
+                JSONArray(raw)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return null
+    }
+
+    private fun extractJsonArray(source: String, key: String): JSONArray? {
+        val pattern = Pattern.compile("[\\\\\"]*$key[\\\\\"]*\\s*:\\s*\\[")
+        val matcher = pattern.matcher(source)
+        if (!matcher.find()) return null
+
+        val arrayStart = matcher.end() - 1
+        var depth = 0
+        var endIdx = -1
+
+        for (i in arrayStart until source.length) {
+            val c = source[i]
+            if (c == '[') depth++
+            else if (c == ']') {
+                depth--
+                if (depth == 0) {
+                    endIdx = i + 1
+                    break
+                }
+            }
+            if (i - arrayStart > 500000) break
+        }
+
+        if (endIdx != -1) {
+            return try {
+                val raw = source.substring(arrayStart, endIdx).replace("\\/", "/")
+                JSONArray(raw)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return null
     }
 
     private fun cleanEscapedUrl(raw: String): String {
@@ -584,5 +736,23 @@ class InstagramExtractor : MediaExtractor {
 
     private fun unescapeHtml(input: String): String {
         return HtmlEntityDecoder.decode(input)
+    }
+
+    private fun resolveCanonicalUrl(rawUrl: String): String {
+        if (!rawUrl.contains("/share/")) {
+            return rawUrl
+        }
+        return try {
+            val request = Request.Builder()
+                .url(rawUrl)
+                .header("User-Agent", CRAWLER_UA)
+                .build()
+            NetworkClient.client.newCall(request).execute().use { response ->
+                val destination = response.request.url.toString()
+                if (destination.isNotBlank()) destination else rawUrl
+            }
+        } catch (_: Exception) {
+            rawUrl
+        }
     }
 }

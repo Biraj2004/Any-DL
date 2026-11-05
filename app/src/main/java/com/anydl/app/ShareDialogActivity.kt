@@ -516,25 +516,27 @@ private fun ShareOverlayContent(
                                         )
                                     }
 
-                                    // Top-right selection indicator
+                                    // Top-right selection indicator (Solid white tick with circular background)
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(6.dp)
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.5f))
+                                            .border(
+                                                width = if (isSelected) 0.dp else 1.5.dp,
+                                                color = Color.White.copy(alpha = 0.9f),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Default.CheckCircle,
+                                                imageVector = Icons.Default.Check,
                                                 contentDescription = "Selected",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Circle,
-                                                contentDescription = "Unselected",
-                                                tint = Color.White.copy(alpha = 0.85f),
-                                                modifier = Modifier.size(24.dp)
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
                                     }
@@ -672,7 +674,7 @@ private fun ShareOverlayContent(
                                     )
 
                                     ConfigChip(
-                                        label = "Original Quality",
+                                        label = "Original",
                                         icon = Icons.Default.HighQuality,
                                         isSelected = selectedQuality == "Original",
                                         onClick = { selectedQuality = "Original" },
@@ -777,10 +779,10 @@ private fun ShareOverlayContent(
                     }
 
                     val downloadButtonText = when {
-                        isMulti && selectedItemIds.isEmpty() -> "Select items to download"
-                        isMulti -> "Download (${selectedItemIds.size} Selected)"
-                        selectedType == ConfigDownloadType.AUDIO -> "Download MP3 Audio"
-                        hasVideo -> "Download Video (MP4)"
+                        isMulti && selectedItemIds.isEmpty() -> "Select Items"
+                        isMulti -> "Download (${selectedItemIds.size})"
+                        selectedType == ConfigDownloadType.AUDIO -> "Download Audio"
+                        hasVideo -> "Download Video"
                         else -> "Download Photo"
                     }
 
