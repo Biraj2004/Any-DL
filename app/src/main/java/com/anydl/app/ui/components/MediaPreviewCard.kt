@@ -69,9 +69,9 @@ fun MediaPreviewCard(
     onDownloadAudioOnly: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    // Multi-item selection state (defaults to all items selected)
+    // Multi-item selection state (defaults to unchecked all)
     var selectedIds by remember(post) {
-        mutableStateOf(post.mediaItems.map { it.id }.toSet())
+        mutableStateOf(emptySet<String>())
     }
 
     var selectedDownloadType by remember { mutableStateOf(SelectedDownloadType.VIDEO) }
@@ -394,11 +394,17 @@ fun MediaPreviewCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Action Buttons
-            val selectedItems = post.mediaItems.filter { selectedIds.contains(it.id) }
+            val selectedItems = if (isMulti) {
+                post.mediaItems.filter { selectedIds.contains(it.id) }
+            } else {
+                post.mediaItems
+            }
+
             val buttonText = when {
-                isMulti -> "DOWNLOAD (${selectedItems.size}/${post.mediaItems.size})"
-                selectedDownloadType == SelectedDownloadType.AUDIO -> "Download Audio Track"
-                isVideo -> "Download HD Video"
+                isMulti && selectedItems.isEmpty() -> "Select items to download"
+                isMulti -> "Download (${selectedItems.size} Selected)"
+                selectedDownloadType == SelectedDownloadType.AUDIO -> "Download MP3 Audio"
+                isVideo -> "Download HD Video (MP4)"
                 else -> "Download Photo"
             }
 

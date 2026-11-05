@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,14 +32,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,7 +64,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,10 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
-import com.anydl.app.R
 import com.anydl.app.core.model.MediaItem
 import com.anydl.app.core.model.MediaType
-import com.anydl.app.core.model.Platform
 import com.anydl.app.core.model.PostMetadata
 import com.anydl.app.data.extractor.UnifiedExtractorEngine
 import com.anydl.app.data.repository.DownloadRepository
@@ -100,7 +99,12 @@ class ShareDialogActivity : ComponentActivity() {
                     url = sharedUrl,
                     onDismiss = {
                         finish()
-                        overridePendingTransition(0, android.R.anim.fade_out)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, android.R.anim.fade_out)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            overridePendingTransition(0, android.R.anim.fade_out)
+                        }
                     }
                 )
             }
@@ -133,7 +137,12 @@ class ShareDialogActivity : ComponentActivity() {
 
     override fun finish() {
         super.finish()
-        overridePendingTransition(0, android.R.anim.fade_out)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, android.R.anim.fade_out)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, android.R.anim.fade_out)
+        }
     }
 }
 
@@ -158,9 +167,12 @@ private fun ShareOverlayContent(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var postMetadata by remember { mutableStateOf<PostMetadata?>(null) }
 
-    // Download configuration state
+    // Download configuration state: MP4 and Original as default choices for videos/reels
     var selectedType by remember { mutableStateOf(ConfigDownloadType.VIDEO) }
-    var selectedQuality by remember { mutableStateOf("1080p") }
+    var selectedQuality by remember { mutableStateOf("Original") }
+
+    // For multi-item posts (carousels/photos): by default unchecked all
+    var selectedItemIds by remember { mutableStateOf(emptySet<String>()) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -188,16 +200,20 @@ private fun ShareOverlayContent(
             postMetadata = metadata
             if (metadata != null) {
                 val hasVideo = metadata.mediaItems.any { it.type == MediaType.VIDEO }
-                val isMultiImage = metadata.mediaItems.size > 1 && metadata.mediaItems.all { it.type == MediaType.IMAGE }
+                val isMulti = metadata.mediaItems.size > 1
+
+                // Video (MP4) is default for video posts; Carousel mode if multiple photos
                 selectedType = when {
-                    isMultiImage -> ConfigDownloadType.CAROUSEL
+                    isMulti && !hasVideo -> ConfigDownloadType.CAROUSEL
                     hasVideo -> ConfigDownloadType.VIDEO
                     else -> ConfigDownloadType.VIDEO
                 }
-                val bestQuality = metadata.mediaItems.firstOrNull { !it.qualityLabel.isNullOrBlank() }?.qualityLabel
-                if (!bestQuality.isNullOrBlank()) {
-                    selectedQuality = bestQuality
-                }
+
+                // Default quality: Original / highest
+                selectedQuality = "Original"
+
+                // Multi-item selective choice: by default unchecked all
+                selectedItemIds = emptySet()
             }
         } else {
             errorMessage = result.exceptionOrNull()?.message ?: "Failed to extract media. Link may be private or invalid."
@@ -280,7 +296,7 @@ private fun ShareOverlayContent(
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = "Analyzing media stream…",
+                            text = "Extracting media streams…",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -377,56 +393,158 @@ private fun ShareOverlayContent(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Section 1: Download type
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Download type",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                // Case 1: Multi-Item Carousel (Photos or mixed) -> Card-based Selective Picker
+                if (isMulti) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Select Photos (${selectedItemIds.size}/${post.mediaItems.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (hasAudio) {
-                            ConfigChip(
-                                label = "Audio",
-                                icon = Icons.Default.Audiotrack,
-                                isSelected = selectedType == ConfigDownloadType.AUDIO,
-                                onClick = { selectedType = ConfigDownloadType.AUDIO },
-                                modifier = Modifier.weight(1f)
+                            Text(
+                                text = if (selectedItemIds.size == post.mediaItems.size) "Clear All" else "Select All",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable {
+                                    selectedItemIds = if (selectedItemIds.size == post.mediaItems.size) {
+                                        emptySet()
+                                    } else {
+                                        post.mediaItems.map { it.id }.toSet()
+                                    }
+                                }
                             )
                         }
 
-                        if (hasVideo) {
-                            ConfigChip(
-                                label = "Video",
-                                icon = Icons.Default.Videocam,
-                                isSelected = selectedType == ConfigDownloadType.VIDEO,
-                                onClick = { selectedType = ConfigDownloadType.VIDEO },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                        if (isMulti) {
-                            ConfigChip(
-                                label = "All (${post.mediaItems.size})",
-                                icon = Icons.Default.PhotoLibrary,
-                                isSelected = selectedType == ConfigDownloadType.CAROUSEL,
-                                onClick = { selectedType = ConfigDownloadType.CAROUSEL },
-                                modifier = Modifier.weight(1f)
-                            )
+                        // Horizontal card-based selective picker
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            itemsIndexed(post.mediaItems) { index, item ->
+                                val isSelected = selectedItemIds.contains(item.id)
+                                val thumb = item.previewUrl ?: item.downloadUrl
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 110.dp, height = 150.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(
+                                            width = if (isSelected) 2.5.dp else 1.dp,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        )
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable {
+                                            selectedItemIds = if (isSelected) {
+                                                selectedItemIds - item.id
+                                            } else {
+                                                selectedItemIds + item.id
+                                            }
+                                        }
+                                ) {
+                                    AsyncImage(
+                                        model = thumb,
+                                        contentDescription = "Slide ${index + 1}",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentScale = ContentScale.Crop
+                                    )
+
+                                    // Top-left slide counter badge
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color.Black.copy(alpha = 0.65f),
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "${index + 1}/${post.mediaItems.size}",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                        )
+                                    }
+
+                                    // Top-right selection indicator
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = "Selected",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Circle,
+                                                contentDescription = "Unselected",
+                                                tint = Color.White.copy(alpha = 0.85f),
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                } else {
+                    // Case 2: Single Media (Video or Photo) -> Download type selection (MP4 default)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Download type",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (hasVideo) {
+                                ConfigChip(
+                                    label = "Video (MP4)",
+                                    icon = Icons.Default.Videocam,
+                                    isSelected = selectedType == ConfigDownloadType.VIDEO,
+                                    onClick = { selectedType = ConfigDownloadType.VIDEO },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            if (hasAudio) {
+                                ConfigChip(
+                                    label = "Audio (MP3)",
+                                    icon = Icons.Default.Audiotrack,
+                                    isSelected = selectedType == ConfigDownloadType.AUDIO,
+                                    onClick = { selectedType = ConfigDownloadType.AUDIO },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Section 2: Format preference
+                // Format preference section: Default Original Quality / Highest
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Format preference",
@@ -452,16 +570,29 @@ private fun ShareOverlayContent(
                                 )
                             }
                             ConfigDownloadType.VIDEO -> {
-                                val qualityOptions = listOf("1080p", "720p", "Original")
-                                qualityOptions.forEach { q ->
-                                    ConfigChip(
-                                        label = q,
-                                        icon = if (q.contains("1080") || q.contains("HD")) Icons.Default.HighQuality else null,
-                                        isSelected = selectedQuality == q,
-                                        onClick = { selectedQuality = q },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
+                                ConfigChip(
+                                    label = "Original Quality",
+                                    icon = Icons.Default.HighQuality,
+                                    isSelected = selectedQuality == "Original",
+                                    onClick = { selectedQuality = "Original" },
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                ConfigChip(
+                                    label = "1080p HD",
+                                    icon = Icons.Default.HighQuality,
+                                    isSelected = selectedQuality == "1080p",
+                                    onClick = { selectedQuality = "1080p" },
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                ConfigChip(
+                                    label = "720p HD",
+                                    icon = null,
+                                    isSelected = selectedQuality == "720p",
+                                    onClick = { selectedQuality = "720p" },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                             ConfigDownloadType.CAROUSEL -> {
                                 ConfigChip(
@@ -478,11 +609,11 @@ private fun ShareOverlayContent(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Section 3: Storage Destination
-                val destinationFolder = when (selectedType) {
-                    ConfigDownloadType.AUDIO -> "Phone Storage/Downloads/Any DL Downloads/Any DL Audio"
-                    ConfigDownloadType.VIDEO -> "Phone Storage/Downloads/Any DL Downloads/Any DL Videos"
-                    ConfigDownloadType.CAROUSEL -> "Phone Storage/Downloads/Any DL Downloads/Any DL Images"
+                // Storage Destination indicator
+                val destinationFolder = when {
+                    selectedType == ConfigDownloadType.AUDIO -> "Phone Storage/Downloads/Any DL Downloads/Any DL Audio"
+                    hasVideo -> "Phone Storage/Downloads/Any DL Downloads/Any DL Videos"
+                    else -> "Phone Storage/Downloads/Any DL Downloads/Any DL Images"
                 }
 
                 Surface(
@@ -542,11 +673,29 @@ private fun ShareOverlayContent(
 
                 if (postMetadata != null) {
                     val post = postMetadata!!
+                    val isMulti = post.mediaItems.size > 1
+
+                    val isDownloadEnabled = if (isMulti) {
+                        selectedItemIds.isNotEmpty()
+                    } else {
+                        true
+                    }
+
+                    val downloadButtonText = when {
+                        isMulti && selectedItemIds.isEmpty() -> "Select items to download"
+                        isMulti -> "Download (${selectedItemIds.size} Selected)"
+                        selectedType == ConfigDownloadType.AUDIO -> "Download MP3 Audio"
+                        else -> "Download Video (MP4)"
+                    }
+
                     Button(
                         onClick = {
                             scope.launch {
-                                val itemsToDownload = when (selectedType) {
-                                    ConfigDownloadType.AUDIO -> {
+                                val itemsToDownload = when {
+                                    isMulti -> {
+                                        post.mediaItems.filter { selectedItemIds.contains(it.id) }
+                                    }
+                                    selectedType == ConfigDownloadType.AUDIO -> {
                                         val videoItem = post.mediaItems.firstOrNull { it.type == MediaType.VIDEO }
                                         if (videoItem != null) {
                                             val baseName = videoItem.filename?.substringBeforeLast(".") ?: "AnyDL_${post.id}_audio"
@@ -561,29 +710,29 @@ private fun ShareOverlayContent(
                                             post.mediaItems
                                         }
                                     }
-                                    ConfigDownloadType.VIDEO -> {
+                                    else -> {
                                         listOfNotNull(post.mediaItems.firstOrNull { it.type == MediaType.VIDEO } ?: post.mediaItems.firstOrNull())
-                                    }
-                                    ConfigDownloadType.CAROUSEL -> {
-                                        post.mediaItems
                                     }
                                 }
 
-                                val result = repository.enqueueDownload(post, itemsToDownload)
-                                when (result) {
-                                    is EnqueueResult.AlreadyDownloaded -> {
-                                        Toast.makeText(context, "Already downloaded! Check notification to open.", Toast.LENGTH_SHORT).show()
+                                if (itemsToDownload.isNotEmpty()) {
+                                    val result = repository.enqueueDownload(post, itemsToDownload)
+                                    when (result) {
+                                        is EnqueueResult.AlreadyDownloaded -> {
+                                            Toast.makeText(context, "Already downloaded! Check notification to open.", Toast.LENGTH_SHORT).show()
+                                        }
+                                        is EnqueueResult.Enqueued -> {
+                                            Toast.makeText(context, "Download started! Check status bar.", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
-                                    is EnqueueResult.Enqueued -> {
-                                        Toast.makeText(context, "Download started! Check status bar.", Toast.LENGTH_SHORT).show()
-                                    }
+                                    onDismiss()
                                 }
-                                onDismiss()
                             }
                         },
+                        enabled = isDownloadEnabled,
                         shape = RoundedCornerShape(24.dp),
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(1.3f)
                             .height(48.dp)
                     ) {
                         Icon(
@@ -593,8 +742,10 @@ private fun ShareOverlayContent(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Download",
-                            fontWeight = FontWeight.Bold
+                            text = downloadButtonText,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

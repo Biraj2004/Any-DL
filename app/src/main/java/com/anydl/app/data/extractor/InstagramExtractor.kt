@@ -18,36 +18,75 @@ class InstagramExtractor : MediaExtractor {
 
     override val supportedPlatform: Platform = Platform.INSTAGRAM
 
-    override suspend fun extract(url: String, cookieHeader: String?): Result<PostMetadata> = withContext(Dispatchers.IO) {
-        val shortcode = PlatformClassifier.extractShortcodeOrId(url, Platform.INSTAGRAM)
-            ?: return@withContext Result.failure(IllegalArgumentException("Could not extract Instagram shortcode from: $url"))
+    companion object {
+        private const val CRAWLER_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
+        private const val GOOGLEBOT_UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+        private const val IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
+    }
 
-        val canonicalUrl = if (url.contains("/p/")) {
-            "https://www.instagram.com/p/$shortcode/"
-        } else {
-            "https://www.instagram.com/reel/$shortcode/"
+    override suspend fun extract(url: String, cookieHeader: String?): Result<PostMetadata> = withContext(Dispatchers.IO) {
+        var shortcode = PlatformClassifier.extractShortcodeOrId(url, Platform.INSTAGRAM)
+        var resolvedUrl = url
+
+        // Fast redirect resolution if URL is an obscured or share link
+        if (shortcode == null && (url.contains("instagram.com") || url.contains("instagr.am"))) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
+                    .build()
+                NetworkClient.client.newCall(req).execute().use { resp ->
+                    val finalUrl = resp.request.url.toString()
+                    shortcode = PlatformClassifier.extractShortcodeOrId(finalUrl, Platform.INSTAGRAM)
+                    if (shortcode != null) {
+                        resolvedUrl = finalUrl
+                    }
+                }
+            } catch (_: Exception) {}
         }
 
-        // Strategy 1: Meta Crawler SSR Extraction (Bypasses login gates, direct progressive CDN MP4s and Carousels)
-        val crawlerResult = extractViaCrawlerSsr(shortcode, canonicalUrl)
-        if (crawlerResult.isSuccess) {
-            return@withContext crawlerResult
+        val finalCode = shortcode
+            ?: return@withContext Result.failure(IllegalArgumentException("Could not extract Instagram shortcode from: $url"))
+
+        val targetEndpoints = if (resolvedUrl.contains("/p/")) {
+            listOf(
+                "https://www.instagram.com/p/$finalCode/",
+                "https://www.instagram.com/reel/$finalCode/"
+            )
+        } else {
+            listOf(
+                "https://www.instagram.com/reel/$finalCode/",
+                "https://www.instagram.com/p/$finalCode/"
+            )
+        }
+
+        // Strategy 1: Meta Crawler SSR Extraction with User-Agent Fallback
+        for (targetUrl in targetEndpoints) {
+            val crawlerResult = extractViaCrawlerSsr(finalCode, targetUrl, CRAWLER_UA)
+            if (crawlerResult.isSuccess) {
+                return@withContext crawlerResult
+            }
+
+            val botResult = extractViaCrawlerSsr(finalCode, targetUrl, GOOGLEBOT_UA)
+            if (botResult.isSuccess) {
+                return@withContext botResult
+            }
         }
 
         // Strategy 2: Modern Polaris Logged-Out GraphQL Query
-        val polarisResult = extractViaPolarisGraphQl(shortcode, canonicalUrl)
+        val polarisResult = extractViaPolarisGraphQl(finalCode, targetEndpoints.first())
         if (polarisResult.isSuccess) {
             return@withContext polarisResult
         }
 
         // Strategy 3: Instagram Private API Media Info Fallback
-        val apiResult = extractViaMediaInfoApi(shortcode, canonicalUrl)
+        val apiResult = extractViaMediaInfoApi(finalCode, targetEndpoints.first())
         if (apiResult.isSuccess) {
             return@withContext apiResult
         }
 
         // Strategy 4: Standard Web Info GraphQL (with cookies if available)
-        val webInfoResult = extractViaWebInfoGraphQl(shortcode, canonicalUrl, cookieHeader)
+        val webInfoResult = extractViaWebInfoGraphQl(finalCode, targetEndpoints.first(), cookieHeader)
         if (webInfoResult.isSuccess) {
             return@withContext webInfoResult
         }
@@ -58,15 +97,14 @@ class InstagramExtractor : MediaExtractor {
     }
 
     /**
-     * Strategy 1: Meta crawler SSR extraction.
-     * Meta serves server-side rendered HTML containing progressive MP4 CDN URLs and OpenGraph tags
-     * without requiring cookies or authentication.
+     * Strategy 1: Server-Side Rendered (SSR) Extraction.
+     * Serves OpenGraph metadata and progressive CDN MP4 streams without authentication.
      */
-    private fun extractViaCrawlerSsr(shortcode: String, canonicalUrl: String): Result<PostMetadata> {
+    private fun extractViaCrawlerSsr(shortcode: String, canonicalUrl: String, userAgent: String): Result<PostMetadata> {
         try {
             val request = Request.Builder()
                 .url(canonicalUrl)
-                .header("User-Agent", "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)")
+                .header("User-Agent", userAgent)
                 .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                 .header("Accept-Language", "en-US,en;q=0.9")
                 .build()
@@ -78,13 +116,13 @@ class InstagramExtractor : MediaExtractor {
                 // 1. Extract og:title and og:image
                 val titlePattern = Pattern.compile("<meta[^>]+property=\"og:title\"[^>]+content=\"([^\"]+)\"")
                 val titleMatcher = titlePattern.matcher(html)
-                val rawTitle = if (titleMatcher.find()) titleMatcher.group(1) else "Instagram Reel"
+                val rawTitle = if (titleMatcher.find()) titleMatcher.group(1) else "Instagram Media"
                 val cleanTitle = unescapeHtml(rawTitle)
 
                 val imagePattern = Pattern.compile("<meta[^>]+property=\"og:image\"[^>]+content=\"([^\"]+)\"")
                 val imageMatcher = imagePattern.matcher(html)
                 val rawImageUrl = if (imageMatcher.find()) imageMatcher.group(1) else null
-                val cleanImageUrl = rawImageUrl?.let { unescapeHtml(it) }
+                val cleanImageUrl = rawImageUrl?.let { cleanEscapedUrl(it) }
 
                 // Author name extraction: e.g. "Author on Instagram: \"Caption\""
                 val author = if (cleanTitle.contains(" on Instagram:")) {
@@ -105,13 +143,17 @@ class InstagramExtractor : MediaExtractor {
 
                 // 2. Priority A: Extract Carousel Multi-Items if present
                 val carouselArray = extractJsonArray(html, "carousel_media")
+                    ?: extractJsonArray(html, "edge_sidecar_to_children")
+
                 if (carouselArray != null && carouselArray.length() > 0) {
                     for (i in 0 until carouselArray.length()) {
                         val itemObj = carouselArray.optJSONObject(i) ?: continue
-                        val vVers = itemObj.optJSONArray("video_versions")
+                        val nodeObj = itemObj.optJSONObject("node") ?: itemObj
+
+                        val vVers = nodeObj.optJSONArray("video_versions")
                         if (vVers != null && vVers.length() > 0) {
                             val vUrl = cleanEscapedUrl(vVers.getJSONObject(0).optString("url", ""))
-                            val pUrl = itemObj.optJSONObject("image_versions2")
+                            val pUrl = nodeObj.optJSONObject("image_versions2")
                                 ?.optJSONArray("candidates")
                                 ?.optJSONObject(0)
                                 ?.optString("url")
@@ -130,21 +172,27 @@ class InstagramExtractor : MediaExtractor {
                                 )
                             }
                         } else {
-                            val candidates = itemObj.optJSONObject("image_versions2")?.optJSONArray("candidates")
-                            if (candidates != null && candidates.length() > 0) {
-                                val imgUrl = cleanEscapedUrl(candidates.getJSONObject(0).optString("url", ""))
-                                if (imgUrl.isNotBlank()) {
-                                    mediaItems.add(
-                                        MediaItem(
-                                            id = "ig_c_${shortcode}_${i + 1}",
-                                            downloadUrl = imgUrl,
-                                            previewUrl = imgUrl,
-                                            type = MediaType.IMAGE,
-                                            qualityLabel = "Slide ${i + 1}",
-                                            filename = "AnyDL_Instagram_${shortcode}_slide_${i + 1}.jpg"
-                                        )
+                            val candidates = nodeObj.optJSONObject("image_versions2")?.optJSONArray("candidates")
+                            val displayUrl = nodeObj.optString("display_url", "")
+                            val imgUrl = if (candidates != null && candidates.length() > 0) {
+                                cleanEscapedUrl(candidates.getJSONObject(0).optString("url", ""))
+                            } else if (displayUrl.isNotBlank()) {
+                                cleanEscapedUrl(displayUrl)
+                            } else {
+                                ""
+                            }
+
+                            if (imgUrl.isNotBlank()) {
+                                mediaItems.add(
+                                    MediaItem(
+                                        id = "ig_c_${shortcode}_${i + 1}",
+                                        downloadUrl = imgUrl,
+                                        previewUrl = imgUrl,
+                                        type = MediaType.IMAGE,
+                                        qualityLabel = "Slide ${i + 1}",
+                                        filename = "AnyDL_Instagram_${shortcode}_slide_${i + 1}.jpg"
                                     )
-                                }
+                                )
                             }
                         }
                     }
@@ -163,7 +211,7 @@ class InstagramExtractor : MediaExtractor {
                                     downloadUrl = videoUrl,
                                     previewUrl = cleanImageUrl,
                                     type = MediaType.VIDEO,
-                                    qualityLabel = "720p HD",
+                                    qualityLabel = "HD Video",
                                     filename = "AnyDL_Instagram_${shortcode}.mp4"
                                 )
                             )
@@ -186,15 +234,15 @@ class InstagramExtractor : MediaExtractor {
                     }
 
                     if (candidateMp4s.isNotEmpty()) {
-                        // Prioritize progressive streams (combined H.264 video + AAC audio)
+                        // Prioritize progressive streams with efg and vencode_tag (guarantees combined H.264 + AAC without auth)
                         val bestVideoUrl = candidateMp4s.firstOrNull {
-                            it.contains("xpv_progressive") ||
-                                    it.contains("eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS") ||
-                                    it.contains("Inhwdl9wcm9ncmVzc2l2ZS")
+                            it.contains("efg=") && (it.contains("xpv_progressive") || it.contains("eyJ2ZW5jb2RlX3RhZyI") || it.contains("Inhwdl9wcm9ncmVzc2l2ZS"))
                         } ?: candidateMp4s.firstOrNull {
-                            it.contains("720")
+                            it.contains("xpv_progressive") || it.contains("vencode_tag")
                         } ?: candidateMp4s.firstOrNull {
-                            it.contains("dash_baseline_1")
+                            it.contains("efg=")
+                        } ?: candidateMp4s.firstOrNull {
+                            !it.contains("dash_baseline") && (it.contains("720") || it.contains("1080"))
                         } ?: candidateMp4s.first()
 
                         mediaItems.add(
@@ -203,7 +251,7 @@ class InstagramExtractor : MediaExtractor {
                                 downloadUrl = bestVideoUrl,
                                 previewUrl = cleanImageUrl,
                                 type = MediaType.VIDEO,
-                                qualityLabel = "720p HD",
+                                qualityLabel = "HD Video",
                                 filename = "AnyDL_Instagram_${shortcode}.mp4"
                             )
                         )
@@ -218,7 +266,7 @@ class InstagramExtractor : MediaExtractor {
                             downloadUrl = cleanImageUrl,
                             previewUrl = cleanImageUrl,
                             type = MediaType.IMAGE,
-                            qualityLabel = "High Resolution",
+                            qualityLabel = "Original Quality",
                             filename = "AnyDL_Instagram_${shortcode}.jpg"
                         )
                     )
@@ -250,12 +298,24 @@ class InstagramExtractor : MediaExtractor {
      * Extracts balanced JSON array string for a given key from raw HTML.
      */
     private fun extractJsonArray(source: String, key: String): JSONArray? {
-        val searchKey = "\"$key\":["
-        val startIdx = source.indexOf(searchKey)
+        val searchPatterns = listOf("\"$key\":[", "\\\"$key\\\":[")
+        var startIdx = -1
+        var searchKeyLen = 0
+
+        for (pattern in searchPatterns) {
+            val idx = source.indexOf(pattern)
+            if (idx != -1) {
+                startIdx = idx
+                searchKeyLen = pattern.length
+                break
+            }
+        }
+
         if (startIdx == -1) return null
-        val arrayStart = startIdx + searchKey.length - 1
+        val arrayStart = startIdx + searchKeyLen - 1
         var depth = 0
         var endIdx = -1
+
         for (i in arrayStart until source.length) {
             val c = source[i]
             if (c == '[') depth++
@@ -268,6 +328,7 @@ class InstagramExtractor : MediaExtractor {
             }
             if (i - arrayStart > 500000) break
         }
+
         if (endIdx != -1) {
             return try {
                 val raw = source.substring(arrayStart, endIdx).replace("\\/", "/")
@@ -281,7 +342,6 @@ class InstagramExtractor : MediaExtractor {
 
     /**
      * Strategy 2: Modern Polaris Logged-Out GraphQL Query
-     * doc_id: 27130156389949648 with media_id decoded from base64url shortcode
      */
     private fun extractViaPolarisGraphQl(shortcode: String, canonicalUrl: String): Result<PostMetadata> {
         try {
@@ -495,18 +555,20 @@ class InstagramExtractor : MediaExtractor {
     }
 
     private fun cleanEscapedUrl(raw: String): String {
-        var u = raw.replace("\\/", "/")
-            .replace("\\u0026", "&")
-            .replace("&amp;", "&")
-            .replace("\\u0025", "%")
-
-        for (tag in listOf("<", "\\u003C", "\\u003c", "&lt;")) {
-            val idx = u.indexOf(tag)
+        var u = raw
+        val cutoffPatterns = listOf("\\u003C", "\\u003c", "<", "&quot;", "\"", "'", "\\\"", "\\n", "\\r", " ")
+        for (pattern in cutoffPatterns) {
+            val idx = u.indexOf(pattern)
             if (idx != -1) {
                 u = u.substring(0, idx)
             }
         }
-        return u.trimEnd('\\', '"', '\'')
+
+        return u.replace("\\/", "/")
+            .replace("\\u0026", "&")
+            .replace("&amp;", "&")
+            .replace("\\u0025", "%")
+            .trimEnd('\\', '"', '\'')
     }
 
     private fun shortcodeToMediaId(shortcode: String): Long {
