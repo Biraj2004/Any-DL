@@ -128,7 +128,7 @@ Any DL/
         ├── java/com/anydl/app/
         │   ├── AnyDlApplication.kt     # Application class initializing WorkManager
         │   ├── MainActivity.kt         # Single-activity host and primary UI container
-        │   ├── ShareDialogActivity.kt  # Seal-style floating modal bottom sheet for share intents
+        │   ├── ShareDialogActivity.kt  # Floating modal bottom sheet for share intents
         │   ├── core/
         │   │   ├── database/           # Room Database, DAOs, and entities
         │   │   ├── model/              # Domain models (Platform, MediaType, MediaItem)

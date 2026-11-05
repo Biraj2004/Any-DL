@@ -8,7 +8,7 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
-    <!-- Translucent Overlay Theme for Seal-Style Floating Share Sheet Dialog -->
+    <!-- Translucent Overlay Theme for Floating Share Sheet Dialog -->
     <style name="Theme.AnyDL.Transparent" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>

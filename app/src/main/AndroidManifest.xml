@@ -48,7 +48,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Share Sheet Floating Dialog Activity (Seal-style overlay without opening full app) -->
+        <!-- Share Sheet Floating Dialog Activity (Modal bottom sheet overlay without opening full app) -->
         <activity
             android:name=".ShareDialogActivity"
             android:exported="true"

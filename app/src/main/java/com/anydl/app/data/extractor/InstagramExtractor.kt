@@ -583,27 +583,6 @@ class InstagramExtractor : MediaExtractor {
     }
 
     private fun unescapeHtml(input: String): String {
-        var out = input
-            .replace("&quot;", "\"")
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&#x27;", "'")
-            .replace("&#39;", "'")
-
-        try {
-            val hexPattern = Pattern.compile("&#x([0-9a-fA-F]+);")
-            val matcher = hexPattern.matcher(out)
-            val sb = StringBuffer()
-            while (matcher.find()) {
-                val hex = matcher.group(1) ?: continue
-                val code = hex.toInt(16)
-                matcher.appendReplacement(sb, Matcher.quoteReplacement(String(Character.toChars(code))))
-            }
-            matcher.appendTail(sb)
-            out = sb.toString()
-        } catch (_: Exception) {}
-
-        return out
+        return HtmlEntityDecoder.decode(input)
     }
 }

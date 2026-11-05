@@ -98,11 +98,7 @@ class TwitterXExtractor : MediaExtractor {
     }
 
     private fun decodeHtml(text: String): String {
-        return try {
-            HtmlCompat.fromHtml(text, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
-        } catch (_: Exception) {
-            text.trim()
-        }
+        return HtmlEntityDecoder.decode(text)
     }
 
     private fun extractViaSyndication(tweetId: String, originalUrl: String): Result<PostMetadata> {

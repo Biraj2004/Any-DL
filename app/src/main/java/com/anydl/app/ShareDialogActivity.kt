@@ -797,9 +797,10 @@ private fun ShareOverlayContent(
                                             val baseName = videoItem.filename?.substringBeforeLast(".") ?: "AnyDL_${post.id}_audio"
                                             listOf(
                                                 videoItem.copy(
+                                                    downloadUrl = videoItem.audioUrl ?: videoItem.downloadUrl,
                                                     type = MediaType.AUDIO,
                                                     qualityLabel = "Audio Track",
-                                                    filename = "$baseName.mp3"
+                                                    filename = "$baseName.m4a"
                                                 )
                                             )
                                         } else {

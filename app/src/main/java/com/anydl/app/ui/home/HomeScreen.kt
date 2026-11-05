@@ -309,9 +309,10 @@ fun HomeScreen(
                         if (videoItem != null) {
                             val baseName = videoItem.filename?.substringBeforeLast(".") ?: "AnyDL_${post.id}_audio"
                             val audioItem = videoItem.copy(
+                                downloadUrl = videoItem.audioUrl ?: videoItem.downloadUrl,
                                 type = com.anydl.app.core.model.MediaType.AUDIO,
                                 qualityLabel = "Audio Track",
-                                filename = "$baseName.mp3"
+                                filename = "$baseName.m4a"
                             )
                             val res = repository.enqueueDownload(post, listOf(audioItem))
                             when (res) {
