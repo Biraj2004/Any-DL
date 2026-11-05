@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.regex.Matcher
 import java.util.regex.Pattern
@@ -21,9 +22,13 @@ class InstagramExtractor : MediaExtractor {
         val shortcode = PlatformClassifier.extractShortcodeOrId(url, Platform.INSTAGRAM)
             ?: return@withContext Result.failure(IllegalArgumentException("Could not extract Instagram shortcode from: $url"))
 
-        val canonicalUrl = "https://www.instagram.com/reel/$shortcode/"
+        val canonicalUrl = if (url.contains("/p/")) {
+            "https://www.instagram.com/p/$shortcode/"
+        } else {
+            "https://www.instagram.com/reel/$shortcode/"
+        }
 
-        // Strategy 1: Meta Crawler SSR Extraction (Bypasses login gates, direct progressive CDN MP4s)
+        // Strategy 1: Meta Crawler SSR Extraction (Bypasses login gates, direct progressive CDN MP4s and Carousels)
         val crawlerResult = extractViaCrawlerSsr(shortcode, canonicalUrl)
         if (crawlerResult.isSuccess) {
             return@withContext crawlerResult
@@ -84,8 +89,10 @@ class InstagramExtractor : MediaExtractor {
                 // Author name extraction: e.g. "Author on Instagram: \"Caption\""
                 val author = if (cleanTitle.contains(" on Instagram:")) {
                     cleanTitle.substringBefore(" on Instagram:").trim()
-                } else {
+                } else if (cleanTitle.contains(":")) {
                     cleanTitle.substringBefore(":").trim()
+                } else {
+                    "Instagram Creator"
                 }
 
                 val caption = if (cleanTitle.contains(": \"")) {
@@ -94,45 +101,117 @@ class InstagramExtractor : MediaExtractor {
                     cleanTitle
                 }
 
-                // 2. Extract Progressive MP4 CDN streams
-                // Permissive regex matching JSON-escaped slashes and query strings
-                val mp4Pattern = Pattern.compile("""https?:(?:\\/|/){2}[^"'\\s<>]+?\.mp4(?:\?[^"'\\s<>]*)?""")
-                val mp4Matcher = mp4Pattern.matcher(html)
-                val candidateMp4s = mutableListOf<String>()
+                val mediaItems = mutableListOf<MediaItem>()
 
-                while (mp4Matcher.find()) {
-                    val rawMatch = mp4Matcher.group()
-                    val cleaned = cleanEscapedUrl(rawMatch)
-                    if ((cleaned.contains("fbcdn.net") || cleaned.contains("cdninstagram.com")) && !candidateMp4s.contains(cleaned)) {
-                        candidateMp4s.add(cleaned)
+                // 2. Priority A: Extract Carousel Multi-Items if present
+                val carouselArray = extractJsonArray(html, "carousel_media")
+                if (carouselArray != null && carouselArray.length() > 0) {
+                    for (i in 0 until carouselArray.length()) {
+                        val itemObj = carouselArray.optJSONObject(i) ?: continue
+                        val vVers = itemObj.optJSONArray("video_versions")
+                        if (vVers != null && vVers.length() > 0) {
+                            val vUrl = cleanEscapedUrl(vVers.getJSONObject(0).optString("url", ""))
+                            val pUrl = itemObj.optJSONObject("image_versions2")
+                                ?.optJSONArray("candidates")
+                                ?.optJSONObject(0)
+                                ?.optString("url")
+                                ?.let { cleanEscapedUrl(it) }
+
+                            if (vUrl.isNotBlank()) {
+                                mediaItems.add(
+                                    MediaItem(
+                                        id = "ig_c_${shortcode}_${i + 1}",
+                                        downloadUrl = vUrl,
+                                        previewUrl = pUrl ?: cleanImageUrl,
+                                        type = MediaType.VIDEO,
+                                        qualityLabel = "Slide ${i + 1} (Video)",
+                                        filename = "AnyDL_Instagram_${shortcode}_slide_${i + 1}.mp4"
+                                    )
+                                )
+                            }
+                        } else {
+                            val candidates = itemObj.optJSONObject("image_versions2")?.optJSONArray("candidates")
+                            if (candidates != null && candidates.length() > 0) {
+                                val imgUrl = cleanEscapedUrl(candidates.getJSONObject(0).optString("url", ""))
+                                if (imgUrl.isNotBlank()) {
+                                    mediaItems.add(
+                                        MediaItem(
+                                            id = "ig_c_${shortcode}_${i + 1}",
+                                            downloadUrl = imgUrl,
+                                            previewUrl = imgUrl,
+                                            type = MediaType.IMAGE,
+                                            qualityLabel = "Slide ${i + 1}",
+                                            filename = "AnyDL_Instagram_${shortcode}_slide_${i + 1}.jpg"
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                val mediaItems = mutableListOf<MediaItem>()
+                // 3. Priority B: Single Video/Reel from JSON "video_versions"
+                if (mediaItems.isEmpty()) {
+                    val videoArray = extractJsonArray(html, "video_versions")
+                    if (videoArray != null && videoArray.length() > 0) {
+                        val bestVideo = videoArray.getJSONObject(0)
+                        val videoUrl = cleanEscapedUrl(bestVideo.optString("url", ""))
+                        if (videoUrl.isNotBlank()) {
+                            mediaItems.add(
+                                MediaItem(
+                                    id = "ig_video_${shortcode}",
+                                    downloadUrl = videoUrl,
+                                    previewUrl = cleanImageUrl,
+                                    type = MediaType.VIDEO,
+                                    qualityLabel = "720p HD",
+                                    filename = "AnyDL_Instagram_${shortcode}.mp4"
+                                )
+                            )
+                        }
+                    }
+                }
 
-                if (candidateMp4s.isNotEmpty()) {
-                    // Prioritize progressive streams (audio + video combined)
-                    // Progressive stream contains 'xpv_progressive' or the base64 vencode_tag
-                    val bestVideoUrl = candidateMp4s.firstOrNull {
-                        it.contains("xpv_progressive") || it.contains("eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS")
-                    } ?: candidateMp4s.firstOrNull {
-                        it.contains("720")
-                    } ?: candidateMp4s.firstOrNull {
-                        it.contains("dash_baseline_1")
-                    } ?: candidateMp4s.first()
+                // 4. Priority C: Regex search for Progressive MP4 CDN streams
+                if (mediaItems.isEmpty()) {
+                    val mp4Pattern = Pattern.compile("https?:(?:/|\\\\/)+[^\"'\\s<>]+\\.mp4(?:\\?[^\"'\\s<>]*)?")
+                    val mp4Matcher = mp4Pattern.matcher(html)
+                    val candidateMp4s = mutableListOf<String>()
 
-                    mediaItems.add(
-                        MediaItem(
-                            id = "ig_video_${shortcode}",
-                            downloadUrl = bestVideoUrl,
-                            previewUrl = cleanImageUrl,
-                            type = MediaType.VIDEO,
-                            qualityLabel = "720p HD",
-                            filename = "AnyDL_Instagram_${shortcode}.mp4"
+                    while (mp4Matcher.find()) {
+                        val rawMatch = mp4Matcher.group()
+                        val cleaned = cleanEscapedUrl(rawMatch)
+                        if ((cleaned.contains("fbcdn.net") || cleaned.contains("cdninstagram.com")) && !candidateMp4s.contains(cleaned)) {
+                            candidateMp4s.add(cleaned)
+                        }
+                    }
+
+                    if (candidateMp4s.isNotEmpty()) {
+                        // Prioritize progressive streams (combined H.264 video + AAC audio)
+                        val bestVideoUrl = candidateMp4s.firstOrNull {
+                            it.contains("xpv_progressive") ||
+                                    it.contains("eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS") ||
+                                    it.contains("Inhwdl9wcm9ncmVzc2l2ZS")
+                        } ?: candidateMp4s.firstOrNull {
+                            it.contains("720")
+                        } ?: candidateMp4s.firstOrNull {
+                            it.contains("dash_baseline_1")
+                        } ?: candidateMp4s.first()
+
+                        mediaItems.add(
+                            MediaItem(
+                                id = "ig_video_${shortcode}",
+                                downloadUrl = bestVideoUrl,
+                                previewUrl = cleanImageUrl,
+                                type = MediaType.VIDEO,
+                                qualityLabel = "720p HD",
+                                filename = "AnyDL_Instagram_${shortcode}.mp4"
+                            )
                         )
-                    )
-                } else if (cleanImageUrl != null) {
-                    // Photo post
+                    }
+                }
+
+                // 5. Priority D: Single Photo fallback
+                if (mediaItems.isEmpty() && cleanImageUrl != null) {
                     mediaItems.add(
                         MediaItem(
                             id = "ig_img_${shortcode}",
@@ -143,13 +222,6 @@ class InstagramExtractor : MediaExtractor {
                             filename = "AnyDL_Instagram_${shortcode}.jpg"
                         )
                     )
-                }
-
-                // Check for Carousel Multi-Items embedded in JSON
-                val carouselItems = extractCarouselItemsFromHtml(html, shortcode)
-                if (carouselItems.size > 1) {
-                    mediaItems.clear()
-                    mediaItems.addAll(carouselItems)
                 }
 
                 if (mediaItems.isNotEmpty()) {
@@ -172,6 +244,39 @@ class InstagramExtractor : MediaExtractor {
         } catch (e: Exception) {
             return Result.failure(e)
         }
+    }
+
+    /**
+     * Extracts balanced JSON array string for a given key from raw HTML.
+     */
+    private fun extractJsonArray(source: String, key: String): JSONArray? {
+        val searchKey = "\"$key\":["
+        val startIdx = source.indexOf(searchKey)
+        if (startIdx == -1) return null
+        val arrayStart = startIdx + searchKey.length - 1
+        var depth = 0
+        var endIdx = -1
+        for (i in arrayStart until source.length) {
+            val c = source[i]
+            if (c == '[') depth++
+            else if (c == ']') {
+                depth--
+                if (depth == 0) {
+                    endIdx = i + 1
+                    break
+                }
+            }
+            if (i - arrayStart > 500000) break
+        }
+        if (endIdx != -1) {
+            return try {
+                val raw = source.substring(arrayStart, endIdx).replace("\\/", "/")
+                JSONArray(raw)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return null
     }
 
     /**
@@ -387,36 +492,6 @@ class InstagramExtractor : MediaExtractor {
         } catch (e: Exception) {
             return Result.failure(e)
         }
-    }
-
-    private fun extractCarouselItemsFromHtml(html: String, shortcode: String): List<MediaItem> {
-        val items = mutableListOf<MediaItem>()
-        try {
-            // Find display_url and video_url occurrences in embedded JSON
-            val displayPattern = Pattern.compile(""""display_url":"([^"]+)"""")
-            val displayMatcher = displayPattern.matcher(html)
-            var index = 1
-            val seenUrls = mutableSetOf<String>()
-
-            while (displayMatcher.find() && items.size < 10) {
-                val rawUrl = displayMatcher.group(1) ?: continue
-                val url = cleanEscapedUrl(rawUrl)
-                if (seenUrls.add(url)) {
-                    items.add(
-                        MediaItem(
-                            id = "ig_carousel_${shortcode}_${index}",
-                            downloadUrl = url,
-                            previewUrl = url,
-                            type = MediaType.IMAGE,
-                            qualityLabel = "Slide $index",
-                            filename = "AnyDL_Instagram_${shortcode}_${index}.jpg"
-                        )
-                    )
-                    index++
-                }
-            }
-        } catch (_: Exception) {}
-        return items
     }
 
     private fun cleanEscapedUrl(raw: String): String {

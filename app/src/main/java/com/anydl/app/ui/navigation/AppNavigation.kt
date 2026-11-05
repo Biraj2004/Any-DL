@@ -37,6 +37,12 @@ fun AppNavigation(
     var currentDestination by remember { mutableStateOf(AppDestination.HOME) }
     val snackbarHostState = remember { SnackbarHostState() }
 
+    androidx.compose.runtime.LaunchedEffect(initialSharedUrl) {
+        if (!initialSharedUrl.isNullOrBlank()) {
+            currentDestination = AppDestination.HOME
+        }
+    }
+
     Scaffold(
         topBar = { AppTopBar() },
         snackbarHost = { SnackbarHost(snackbarHostState) },
