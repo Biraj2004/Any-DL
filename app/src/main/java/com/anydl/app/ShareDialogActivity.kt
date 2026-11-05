@@ -527,6 +527,14 @@ private fun ShareOverlayContent(
                                     onClick = { selectedType = ConfigDownloadType.VIDEO },
                                     modifier = Modifier.weight(1f)
                                 )
+                            } else {
+                                ConfigChip(
+                                    label = "Photo (Image)",
+                                    icon = Icons.Default.HighQuality,
+                                    isSelected = true,
+                                    onClick = {},
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
 
                             if (hasAudio) {
@@ -570,29 +578,39 @@ private fun ShareOverlayContent(
                                 )
                             }
                             ConfigDownloadType.VIDEO -> {
-                                ConfigChip(
-                                    label = "Original Quality",
-                                    icon = Icons.Default.HighQuality,
-                                    isSelected = selectedQuality == "Original",
-                                    onClick = { selectedQuality = "Original" },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                if (hasVideo) {
+                                    ConfigChip(
+                                        label = "Original Quality",
+                                        icon = Icons.Default.HighQuality,
+                                        isSelected = selectedQuality == "Original",
+                                        onClick = { selectedQuality = "Original" },
+                                        modifier = Modifier.weight(1f)
+                                    )
 
-                                ConfigChip(
-                                    label = "1080p HD",
-                                    icon = Icons.Default.HighQuality,
-                                    isSelected = selectedQuality == "1080p",
-                                    onClick = { selectedQuality = "1080p" },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                    ConfigChip(
+                                        label = "1080p HD",
+                                        icon = Icons.Default.HighQuality,
+                                        isSelected = selectedQuality == "1080p",
+                                        onClick = { selectedQuality = "1080p" },
+                                        modifier = Modifier.weight(1f)
+                                    )
 
-                                ConfigChip(
-                                    label = "720p HD",
-                                    icon = null,
-                                    isSelected = selectedQuality == "720p",
-                                    onClick = { selectedQuality = "720p" },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                    ConfigChip(
+                                        label = "720p HD",
+                                        icon = null,
+                                        isSelected = selectedQuality == "720p",
+                                        onClick = { selectedQuality = "720p" },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                } else {
+                                    ConfigChip(
+                                        label = "Original Quality (HD)",
+                                        icon = Icons.Default.HighQuality,
+                                        isSelected = true,
+                                        onClick = {},
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                             ConfigDownloadType.CAROUSEL -> {
                                 ConfigChip(
@@ -674,6 +692,7 @@ private fun ShareOverlayContent(
                 if (postMetadata != null) {
                     val post = postMetadata!!
                     val isMulti = post.mediaItems.size > 1
+                    val hasVideo = post.mediaItems.any { it.type == MediaType.VIDEO }
 
                     val isDownloadEnabled = if (isMulti) {
                         selectedItemIds.isNotEmpty()
@@ -685,7 +704,8 @@ private fun ShareOverlayContent(
                         isMulti && selectedItemIds.isEmpty() -> "Select items to download"
                         isMulti -> "Download (${selectedItemIds.size} Selected)"
                         selectedType == ConfigDownloadType.AUDIO -> "Download MP3 Audio"
-                        else -> "Download Video (MP4)"
+                        hasVideo -> "Download Video (MP4)"
+                        else -> "Download Photo"
                     }
 
                     Button(

@@ -15,22 +15,51 @@ class TwitterXExtractor : MediaExtractor {
     override val supportedPlatform: Platform = Platform.TWITTER_X
 
     override suspend fun extract(url: String, cookieHeader: String?): Result<PostMetadata> = withContext(Dispatchers.IO) {
-        val tweetId = PlatformClassifier.extractShortcodeOrId(url, Platform.TWITTER_X)
-            ?: return@withContext Result.failure(IllegalArgumentException("Could not extract Tweet ID from: $url"))
+        var resolvedUrl = url.trim()
+        var tweetId = PlatformClassifier.extractShortcodeOrId(resolvedUrl, Platform.TWITTER_X)
+
+        if (tweetId == null || resolvedUrl.contains("t.co/")) {
+            resolvedUrl = resolveRedirect(resolvedUrl)
+            tweetId = PlatformClassifier.extractShortcodeOrId(resolvedUrl, Platform.TWITTER_X)
+        }
+
+        if (tweetId == null) {
+            return@withContext Result.failure(IllegalArgumentException("Could not extract Tweet ID from: $url"))
+        }
 
         // Strategy 1: High-Speed Syndication CDN API
-        val syndicationResult = extractViaSyndication(tweetId, url)
+        val syndicationResult = extractViaSyndication(tweetId, resolvedUrl)
         if (syndicationResult.isSuccess) {
             return@withContext syndicationResult
         }
 
-        // Strategy 2: OpenGraph fallback
-        val ogResult = extractViaOpenGraph(url)
+        // Strategy 2: Structured JSON Fallback API (FxTwitter)
+        val fxResult = extractViaFxTwitter(tweetId, resolvedUrl)
+        if (fxResult.isSuccess) {
+            return@withContext fxResult
+        }
+
+        // Strategy 3: OpenGraph SSR Fallback
+        val ogResult = extractViaOpenGraph(resolvedUrl, tweetId)
         if (ogResult.isSuccess) {
             return@withContext ogResult
         }
 
-        return@withContext Result.failure(Exception("Failed to extract media from X/Twitter post."))
+        return@withContext Result.failure(Exception("Failed to extract media from X/Twitter post. The post may be deleted or private."))
+    }
+
+    private fun resolveRedirect(rawUrl: String): String {
+        return try {
+            val req = Request.Builder()
+                .url(rawUrl)
+                .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
+                .build()
+            NetworkClient.client.newCall(req).execute().use { response ->
+                response.request.url.toString()
+            }
+        } catch (_: Exception) {
+            rawUrl
+        }
     }
 
     private fun extractViaSyndication(tweetId: String, originalUrl: String): Result<PostMetadata> {
@@ -88,20 +117,19 @@ class TwitterXExtractor : MediaExtractor {
                                     MediaItem(
                                         id = "${tweetId}_video_$i",
                                         downloadUrl = bestUrl,
-                                        previewUrl = previewUrl,
+                                        previewUrl = previewUrl.ifBlank { null },
                                         type = MediaType.VIDEO,
                                         qualityLabel = if (highestBitrate > 1_000_000) "1080p HD" else "720p HD"
                                     )
                                 )
                             }
                         } else if (typeStr == "photo") {
-                            // Extract highest resolution original image
                             val origUrl = "${previewUrl.substringBefore("?")}?format=jpg&name=orig"
                             mediaList.add(
                                 MediaItem(
                                     id = "${tweetId}_photo_$i",
                                     downloadUrl = origUrl,
-                                    previewUrl = previewUrl,
+                                    previewUrl = previewUrl.ifBlank { null },
                                     type = MediaType.IMAGE,
                                     qualityLabel = "Original"
                                 )
@@ -132,46 +160,136 @@ class TwitterXExtractor : MediaExtractor {
         }
     }
 
-    private fun extractViaOpenGraph(originalUrl: String): Result<PostMetadata> {
+    private fun extractViaFxTwitter(tweetId: String, originalUrl: String): Result<PostMetadata> {
         try {
-            // Use vx/fixup twitter embed redirect for clean metadata
+            val endpoint = "https://api.fxtwitter.com/status/$tweetId"
+            val request = Request.Builder()
+                .url(endpoint)
+                .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
+                .header("Accept", "application/json")
+                .build()
+
+            NetworkClient.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return Result.failure(Exception("HTTP ${response.code}"))
+                val body = response.body?.string() ?: return Result.failure(Exception("Empty body"))
+
+                val json = JSONObject(body)
+                val tweet = json.optJSONObject("tweet") ?: return Result.failure(Exception("No tweet in response"))
+                val text = tweet.optString("text", "")
+                val author = tweet.optJSONObject("author")
+                val authorName = author?.optString("name", "X User") ?: "X User"
+                val authorHandle = author?.optString("screen_name", "") ?: ""
+                val authorAvatar = author?.optString("avatar_url")
+
+                val media = tweet.optJSONObject("media")
+                val mediaList = mutableListOf<MediaItem>()
+
+                val videos = media?.optJSONArray("videos")
+                if (videos != null && videos.length() > 0) {
+                    for (i in 0 until videos.length()) {
+                        val vidObj = videos.getJSONObject(i)
+                        val vUrl = vidObj.optString("url")
+                        val thumb = vidObj.optString("thumbnail_url")
+                        if (vUrl.isNotBlank()) {
+                            mediaList.add(
+                                MediaItem(
+                                    id = "${tweetId}_video_$i",
+                                    downloadUrl = vUrl,
+                                    previewUrl = thumb.ifBlank { null },
+                                    type = MediaType.VIDEO,
+                                    qualityLabel = "HD Video"
+                                )
+                            )
+                        }
+                    }
+                }
+
+                val photos = media?.optJSONArray("photos")
+                if (photos != null && photos.length() > 0) {
+                    for (i in 0 until photos.length()) {
+                        val photoObj = photos.getJSONObject(i)
+                        val pUrl = photoObj.optString("url")
+                        if (pUrl.isNotBlank()) {
+                            val origUrl = "${pUrl.substringBefore("?")}?format=jpg&name=orig"
+                            mediaList.add(
+                                MediaItem(
+                                    id = "${tweetId}_photo_$i",
+                                    downloadUrl = origUrl,
+                                    previewUrl = pUrl,
+                                    type = MediaType.IMAGE,
+                                    qualityLabel = "Original"
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (mediaList.isNotEmpty()) {
+                    return Result.success(
+                        PostMetadata(
+                            id = tweetId,
+                            platform = Platform.TWITTER_X,
+                            originalUrl = originalUrl,
+                            authorName = authorName,
+                            authorHandle = authorHandle,
+                            authorAvatarUrl = authorAvatar,
+                            caption = text,
+                            mediaItems = mediaList
+                        )
+                    )
+                }
+
+                return Result.failure(Exception("No media in Tweet via fallback"))
+            }
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+    }
+
+    private fun extractViaOpenGraph(originalUrl: String, tweetId: String): Result<PostMetadata> {
+        try {
             val fixupUrl = originalUrl
                 .replace("twitter.com", "vxtwitter.com")
                 .replace("x.com", "vxtwitter.com")
 
             val request = Request.Builder()
                 .url(fixupUrl)
-                .header("User-Agent", "facebookexternalhit/1.1")
+                .header("User-Agent", "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)")
                 .build()
 
             NetworkClient.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return Result.failure(Exception("HTTP ${response.code}"))
                 val html = response.body?.string() ?: return Result.failure(Exception("Empty body"))
 
-                val videoRegex = Regex("""<meta\s+property="og:video"\s+content="([^"]+)"""")
-                val imageRegex = Regex("""<meta\s+property="og:image"\s+content="([^"]+)"""")
-                val descRegex = Regex("""<meta\s+property="og:description"\s+content="([^"]+)"""")
+                val videoRegex = Regex("""<meta\s+(?:property="og:video(?::secure_url)?"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:video(?::secure_url)?")""")
+                val imageRegex = Regex("""<meta\s+(?:property="og:image(?::secure_url)?"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:image(?::secure_url)?")""")
+                val descRegex = Regex("""<meta\s+(?:property="og:description"\s+content="([^"]+)"|content="([^"]+)"\s+property="og:description")""")
 
-                val videoUrl = videoRegex.find(html)?.groupValues?.get(1)
-                val imageUrl = imageRegex.find(html)?.groupValues?.get(1)
-                val description = descRegex.find(html)?.groupValues?.get(1) ?: ""
+                val videoMatch = videoRegex.find(html)
+                val videoUrl = videoMatch?.groupValues?.getOrNull(1)?.ifBlank { null } ?: videoMatch?.groupValues?.getOrNull(2)
+
+                val imageMatch = imageRegex.find(html)
+                val imageUrl = imageMatch?.groupValues?.getOrNull(1)?.ifBlank { null } ?: imageMatch?.groupValues?.getOrNull(2)
+
+                val descMatch = descRegex.find(html)
+                val description = descMatch?.groupValues?.getOrNull(1)?.ifBlank { null } ?: descMatch?.groupValues?.getOrNull(2) ?: ""
 
                 if (videoUrl != null || imageUrl != null) {
                     val items = mutableListOf<MediaItem>()
                     if (videoUrl != null) {
                         items.add(
                             MediaItem(
-                                id = "x_vid_${System.currentTimeMillis()}",
+                                id = "${tweetId}_video_0",
                                 downloadUrl = videoUrl,
                                 previewUrl = imageUrl,
                                 type = MediaType.VIDEO,
-                                qualityLabel = "HD"
+                                qualityLabel = "HD Video"
                             )
                         )
                     } else if (imageUrl != null) {
                         items.add(
                             MediaItem(
-                                id = "x_img_${System.currentTimeMillis()}",
+                                id = "${tweetId}_photo_0",
                                 downloadUrl = imageUrl,
                                 previewUrl = imageUrl,
                                 type = MediaType.IMAGE,
@@ -182,10 +300,10 @@ class TwitterXExtractor : MediaExtractor {
 
                     return Result.success(
                         PostMetadata(
-                            id = "x_${System.currentTimeMillis()}",
+                            id = tweetId,
                             platform = Platform.TWITTER_X,
                             originalUrl = originalUrl,
-                            authorName = "X Post",
+                            authorName = "X User",
                             authorHandle = "x",
                             caption = description,
                             mediaItems = items
@@ -200,4 +318,3 @@ class TwitterXExtractor : MediaExtractor {
         }
     }
 }
-
