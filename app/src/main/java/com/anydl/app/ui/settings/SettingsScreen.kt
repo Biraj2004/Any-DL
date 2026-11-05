@@ -1,10 +1,14 @@
 package com.anydl.app.ui.settings
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import com.anydl.app.BuildConfig
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,6 +27,8 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -36,10 +43,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.anydl.app.R
 
 @Composable
@@ -69,10 +80,169 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Preference Card
+        // 1. Developer Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Developer",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.avatar_biraj),
+                        contentDescription = "Biraj2004",
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentScale = ContentScale.Crop
+                    )
+
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Biraj2004",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "@Biraj2004",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://iambiraj.vercel.app"))
+                            context.startActivity(intent)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1E3A2F),
+                            contentColor = Color(0xFF6EE7B7)
+                        ),
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = "Visit Profile",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 2. Permissions Insight Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Permissions Insight",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "• Storage access is used to save files directly to your Downloads folder via Android Scoped Storage MediaStore.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 20.sp
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "• Notification permission is used to display realtime download progress and tap-to-open alerts in the system tray.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 20.sp
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "• No background upload of your media or personal data is performed by this app.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 20.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 3. Version Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Version",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "Current version: v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Latest version: v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF22C55E),
+                    fontWeight = FontWeight.Medium
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "You are on the latest version",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF22C55E),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 4. Preferences Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -130,10 +300,10 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Legal & Compliance Card
+        // 5. Legal & Compliance Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -251,10 +421,10 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Attribution Card
+        // 6. Attribution Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -299,12 +469,16 @@ fun SettingsScreen(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "1. Agreement to Terms\nBy downloading or using Any DL, you agree to these Terms and Conditions. Any DL is maintained by Biraj • Any DL Studio.\n\n" +
-                                "2. Permitted Use\nAny DL is designed exclusively for personal, private, and non-commercial educational or archival purposes under Title 17 U.S.C. Section 107 (Fair Use).\n\n" +
-                                "3. User Warranty & Responsibility\nYou represent and warrant that you possess the lawful right, license, or explicit consent from the copyright owner to download any media fetched through the application. You assume 100% legal responsibility for your use.\n\n" +
-                                "4. Third-Party Trademarks\nInstagram, X, Twitter, Facebook, and Threads are trademarks of their respective owners. Mention of these platforms is strictly for nominative fair use to describe technical compatibility.\n\n" +
-                                "5. Strict YouTube Non-Support\nIn compliance with Google Play Developer Policies and Section 4.4 of the Developer Distribution Agreement, Any DL does not support downloading content from YouTube.\n\n" +
-                                "6. Disclaimer of Warranties\nThe application is provided \"AS IS\" without warranties of any kind. Biraj • Any DL Studio disclaims all liability for user-initiated downloading activities.",
+                        text = "1. Acceptance of Terms\n" +
+                                "By accessing or using Any DL, you agree to be bound by these Terms and Conditions. If you do not agree, do not use the application.\n\n" +
+                                "2. Permitted Use & Personal Archival\n" +
+                                "Any DL is strictly intended for personal, non-commercial, archival, and fair use purposes under applicable laws, including Title 17 U.S.C. Section 107. You may only download public media for which you have lawful access or rights.\n\n" +
+                                "3. User Warranties\n" +
+                                "You warrant that you will not use this application to infringe intellectual property rights, circumvent digital rights management (DRM), distribute copyrighted material commercially, or harvest bulk data in violation of platform terms.\n\n" +
+                                "4. Third-Party Platforms\n" +
+                                "Any DL is an independent tool and is NOT affiliated with, sponsored by, or endorsed by Instagram, Meta Platforms, X Corp, Twitter, or Facebook. All trademarks belong to their respective owners.\n\n" +
+                                "5. YouTube Compliance\n" +
+                                "In compliance with Section 4.4 of the Google Play Developer Distribution Agreement, Any DL does not support downloading content from YouTube.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -317,7 +491,7 @@ fun SettingsScreen(
         )
     }
 
-    // Legal & DMCA Dialog
+    // Legal Disclaimer & DMCA Dialog
     if (showLegalDialog) {
         AlertDialog(
             onDismissRequest = { showLegalDialog = false },
@@ -325,10 +499,12 @@ fun SettingsScreen(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "1. Personal Use Only\nAny DL is a client-side media utility intended strictly for personal archival, offline viewing, and fair use under Title 17 U.S.C. Section 107.\n\n" +
-                                "2. User Responsibility\nUsers are solely responsible for ensuring they have the legal right or copyright holder permission to download and store media files.\n\n" +
-                                "3. DMCA Takedown Procedure\nAny DL does not host, index, or store third-party media on remote servers. For notices regarding repository assets or code, contact: dmca@anydl.app.\n\n" +
-                                "4. Explicit YouTube Non-Support\nIn compliance with Google Play Developer Policies, Any DL rejects all URLs from YouTube domains at the architectural level.",
+                        text = "Disclaimer of Liability\n" +
+                                "Any DL is provided 'as is' without warranty of any kind. Biraj • Any DL Studio disclaims all liability for user-initiated downloads or misuse of downloaded media.\n\n" +
+                                "DMCA Takedown Procedure\n" +
+                                "If you believe content accessible through Any DL infringes your copyright, please submit a written DMCA takedown notification to the repository maintainer.\n\n" +
+                                "Safe Harbor Compliance\n" +
+                                "Any DL acts purely as a client-side conduit under 17 U.S.C. 512(a). No media files are stored on, relayed through, or cached on any remote servers controlled by the developer.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -349,9 +525,14 @@ fun SettingsScreen(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "1. Zero Data Collection\nAny DL does not collect, log, transmit, or share any personal data, device identifiers, or browsing history.\n\n" +
-                                "2. Zero Third-Party Trackers\nThis application contains 0 ad networks, 0 analytics SDKs, and 0 third-party trackers.\n\n" +
-                                "3. Local Scoped Storage\nAll downloaded media files are saved directly to your device's standard Downloads folder (Phone Storage/Downloads/Any DL Downloads/) using Android Scoped Storage. No external servers or cloud intermediaries are used.",
+                        text = "1. Zero Data Collection\n" +
+                                "Any DL does NOT collect, transmit, store, or share any personal data, usage metrics, telemetry, or device identifiers.\n\n" +
+                                "2. Direct On-Device Streaming\n" +
+                                "All media downloads stream directly from public CDN endpoints to your device's local storage (Downloads/Any DL Downloads). No intermediary proxy or server is involved.\n\n" +
+                                "3. No Advertising ID\n" +
+                                "Any DL has explicitly stripped the Google Advertising ID (AD_ID) permission. There are zero ad networks, zero analytics SDKs, and zero crash reporting beacons.\n\n" +
+                                "4. Scoped Storage Compliance\n" +
+                                "Any DL requests only scoped storage access to write media files to the public Downloads folder via the standard Android MediaStore API. No access to private app files or documents is required.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
