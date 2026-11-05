@@ -1,6 +1,7 @@
 package com.anydl.app.ui.settings
 
 import android.content.Context
+import com.anydl.app.BuildConfig
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -266,7 +267,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Any DL v1.0.0",
+                            text = "Any DL v${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )

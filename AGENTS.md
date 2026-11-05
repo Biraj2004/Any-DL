@@ -26,7 +26,7 @@ Commercial downloader utilities distributed on app stores are heavily compromise
 Any DL proves that an enterprise-grade utility can be engineered from scratch with:
 - **0 Advertisements**: Zero ad networks, zero popups, zero banners.
 - **Zero Telemetry**: No third-party trackers, no crash analytics beacons, no user profiling.
-- **Micro Footprint**: ~3.00 MB release APK (over 96.7% size reduction) on a single clean DEX.
+- **Micro Footprint**: ~1.65 MB release APK (over 98.2% size reduction) on a single clean DEX.
 - **Complete Privacy**: Direct on-device streaming from public CDNs to Android Scoped Storage without cloud intermediaries.
 
 ---
@@ -60,7 +60,7 @@ Any AI coding agent or engineer working in this repository must strictly obey th
 
 7. **Root Release Directory Automation**:
    - Always place or copy freshly built release artifacts into the root `APK Release/` folder.
-   - The Gradle build configuration automatically copies `AnyDL-v1.0.0-release.apk` and `AnyDL-v1.0.0-release.aab` upon completing `assembleRelease` or `bundleRelease`.
+   - The Gradle build configuration automatically copies `AnyDL-v${versionName}-release.apk` (e.g., `AnyDL-v1.0.1-release.apk`) and `AnyDL-v${versionName}-release.aab` upon completing `assembleRelease` or `bundleRelease`.
 
 ---
 
@@ -95,8 +95,8 @@ Any DL/
 ├── PRIVACY_POLICY.md                   # Google Play-compliant zero-data collection policy
 ├── TERMS_AND_CONDITIONS.md             # Terms of service and personal archival regulations
 ├── APK Release/                        # Root destination folder for production binaries
-│   ├── AnyDL-v1.0.0-release.apk        # 3.00 MB release standalone APK
-│   └── AnyDL-v1.0.0-release.aab        # 6.16 MB Google Play App Bundle
+│   ├── AnyDL-v1.0.1-release.apk        # 1.65 MB release standalone APK
+│   └── AnyDL-v1.0.1-release.aab        # 3.69 MB Google Play App Bundle
 ├── assets/                             # Brand assets and marketing collateral
 │   ├── app_icon.svg                    # Vector app brand mark
 │   ├── icon_512.png                    # 512x512 Google Play launcher icon
@@ -245,8 +245,8 @@ afterEvaluate {
 ```
 
 Whenever you run:
-- `./gradlew assembleRelease`: Generates release APK and automatically copies it to `APK Release/AnyDL-v1.0.0-release.apk`.
-- `./gradlew bundleRelease`: Generates release AAB and automatically copies it to `APK Release/AnyDL-v1.0.0-release.aab`.
+- `./gradlew assembleRelease`: Generates release APK and automatically copies it to `APK Release/AnyDL-v${versionName}-release.apk` (e.g., `AnyDL-v1.0.1-release.apk`).
+- `./gradlew bundleRelease`: Generates release AAB and automatically copies it to `APK Release/AnyDL-v${versionName}-release.aab` (e.g., `AnyDL-v1.0.1-release.aab`).
 
 ---
 

@@ -9,7 +9,7 @@
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Language-Kotlin_2.0.0-7F52FF.svg?style=flat" alt="Language" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack_Compose_Material_3-4285F4.svg?style=flat" alt="UI" /></a>
   <a href="#zero-ad-guarantee"><img src="https://img.shields.io/badge/Ads-0_(Pure_Ad--Free)-00D26A.svg?style=flat" alt="Zero Ads" /></a>
-  <a href="#apk-comparison"><img src="https://img.shields.io/badge/Release_APK-2.98_MB-00E5FF.svg?style=flat" alt="Size" /></a>
+  <a href="#apk-comparison"><img src="https://img.shields.io/badge/Release_APK-1.65_MB-00E5FF.svg?style=flat" alt="Size" /></a>
   <a href="#attribution"><img src="https://img.shields.io/badge/Author-Biraj_%E2%80%A2_Any_DL_Studio-6366F1.svg?style=flat" alt="Author" /></a>
 </p>
 
@@ -21,9 +21,10 @@
 
 - **4-in-1 Unified Downloader**: Dedicated protocol engines for Instagram (Reels, Posts, Carousels, Audio), X.com (Progressive MP4 variants up to 1080p, original images), Facebook (HD/SD progressive streams), and Threads (video and multi-image posts).
 - **Zero Advertising (0 Ads)**: Complete eradication of third-party advertising SDKs, trackers, and telemetry services found in commercial alternatives.
-- **Micro Binary Footprint**: Shrunk from legacy 92+ MB commercial distributions down to a **2.98 MB** release APK (over 96.7% size reduction) on a single clean DEX architecture.
+- **Micro Binary Footprint**: Shrunk from legacy 92+ MB commercial distributions down to a **1.65 MB** release APK (over 98.2% size reduction) on a single clean DEX architecture.
 - **Android Scoped Storage Compliance**: Direct persistence to public device storage under `Downloads/Any DL Downloads/` with immediate system MediaStore indexing for gallery integration.
-- **Multi-Item Carousel Selector**: Selective carousel downloading allowing users to select individual photos or slides before saving.
+- **Card-Based Selective Carousel Picker**: Interactive thumbnail cards with slide badges, allowing users to individually check or uncheck slides before downloading.
+- **Media-Specific Silent Notifications**: Low-importance non-vibrating progress notifications, non-swipeable during download and swipe-dismissible upon completion with direct one-tap opening in the device default Gallery.
 - **Audio Extraction**: Direct audio stream separation for video posts and Reels.
 - **Modern Jetpack Compose UI**: Built with Material 3, dynamic theme adaptation, bottom navigation, and in-app Media3 ExoPlayer playback.
 
@@ -33,7 +34,7 @@
 
 | Metric | Commercial Benchmark (`base.apk`) | Any DL (`app-release.apk`) | Variance |
 | :--- | :--- | :--- | :--- |
-| **Download Size** | 92.27 MB | **2.98 MB** | **-96.7% (-89.29 MB)** |
+| **Download Size** | 92.27 MB | **1.65 MB** | **-98.2% (-90.62 MB)** |
 | **DEX Count** | 12 DEX files | **1 DEX file** | **Single DEX (no split overhead)** |
 | **Class Count** | 87,933 classes | **~3,200 classes** (application + core runtime) | **-96.3% classes removed** |
 | **Ad / Tracker SDKs** | 28 Ad Networks & Trackers | **0 (Zero)** | **100% private & clean** |
