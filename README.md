@@ -13,6 +13,7 @@
   <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android_8.0+_to_Latest_(API_26+)-3DDC84.svg?style=flat" alt="Platform" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Language-Kotlin_2.0.0-7F52FF.svg?style=flat" alt="Language" /></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack_Compose_Material_3-4285F4.svg?style=flat" alt="UI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GNU_AGPLv3-blue.svg?style=flat" alt="License" /></a>
   <a href="https://github.com/Biraj2004/Any-DL/releases"><img src="https://img.shields.io/badge/Release-v1.0.3-10B981.svg?style=flat" alt="Release" /></a>
   <a href="#zero-ad-guarantee"><img src="https://img.shields.io/badge/Ads-0_(Pure_Ad--Free)-00D26A.svg?style=flat" alt="Zero Ads" /></a>
   <a href="#apk-comparison"><img src="https://img.shields.io/badge/Release_APK-1.76_MB-00E5FF.svg?style=flat" alt="Size" /></a>
@@ -190,11 +191,25 @@ app/src/main/
 
 ---
 
-## Attribution & Legal Compliance
+## Contributing
 
-- **Project**: Any DL (Universal 5-in-1 Downloader)
-- **Author & Creator**: **Biraj • Any DL Studio**
+We welcome community contributions. Please review our [Contribution Guidelines](CONTRIBUTING.md) for details on development environment setup, code style, commit conventions, PR workflows, and mandatory zero-ad/zero-emoji policies before submitting a pull request.
+
+---
+
+## Security Policy
+
+Any DL takes user privacy and security seriously. For details on our defensive threat model, supported versions, and instructions on how to report a security vulnerability responsibly, please review our [Security Policy](SECURITY.md).
+
+---
+
+## License & Legal Compliance
+
+- **Open-Source License**: Any DL is free software licensed under the **[GNU Affero General Public License v3.0 (GNU AGPLv3)](LICENSE)**.
+- **Author & Maintainer**: **Biraj • Any DL Studio** ([iambiraj.vercel.app](https://iambiraj.vercel.app))
 - **Brand Assets**: Custom vector geometry designed from scratch.
 - **Legal Terms**: Complete [Terms & Conditions](TERMS_AND_CONDITIONS.md) governing personal archival and fair use.
 - **Privacy Policy**: 100% zero-data collection guarantee detailed in [Privacy Policy](PRIVACY_POLICY.md).
 - **DMCA & Safe Harbor**: Copyright procedures and nominative fair use details in [Legal Notice](LEGAL.md).
+- **Security Policy**: Vulnerability disclosure procedure in [Security Policy](SECURITY.md).
+- **Contributing**: Development standards in [Contributing Guidelines](CONTRIBUTING.md).

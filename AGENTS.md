@@ -92,6 +92,9 @@ Any DL/
 ├── gradle.properties                   # JVM optimization and AndroidX configuration
 ├── gradlew & gradlew.bat               # Gradle 8.9 wrapper binaries
 ├── README.md                           # Master public documentation
+├── LICENSE                             # GNU Affero General Public License v3.0 (GNU AGPLv3)
+├── SECURITY.md                         # Defensive security policy and vulnerability disclosure protocol
+├── CONTRIBUTING.md                     # Contribution guidelines, zero-ad rules, and PR standards
 ├── LEGAL.md                            # DMCA takedown procedure, Fair Use, nominative fair use
 ├── PRIVACY_POLICY.md                   # Google Play-compliant zero-data collection policy
 ├── TERMS_AND_CONDITIONS.md             # Terms of service and personal archival regulations
