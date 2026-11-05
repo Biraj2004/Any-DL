@@ -126,12 +126,12 @@ Any DL/
         │   ├── core/
         │   │   ├── database/           # Room Database, DAOs, and entities
         │   │   ├── model/              # Domain models (Platform, MediaType, MediaItem)
-        │   │   └── network/            # OkHttp singleton and cookie session store
+        │   │   └── network/            # OkHttp singleton and network client
         │   ├── data/
         │   │   ├── extractor/          # 4-in-1 Media Extractors
         │   │   │   ├── PlatformClassifier.kt   # Regex platform router & shortcode extractor
         │   │   │   ├── MediaExtractor.kt       # Common extractor interface
-        │   │   │   ├── InstagramExtractor.kt   # Meta crawler SSR & GraphQL extractor
+        │   │   │   ├── InstagramExtractor.kt   # Meta crawler SSR & JSON stream extractor
         │   │   │   ├── TwitterXExtractor.kt    # X Syndication API parser
         │   │   │   ├── FacebookExtractor.kt    # Facebook SSR stream parser
         │   │   │   ├── ThreadsExtractor.kt     # Threads hydration parser
@@ -142,7 +142,6 @@ Any DL/
         │   │   ├── DownloadWorker.kt   # WorkManager CoroutineWorker for file transfers
         │   │   └── MediaStoreSaver.kt  # Android Scoped Storage MediaStore persistence
         │   └── ui/
-        │       ├── browser/            # WebSessionScreen (optional web authentication)
         │       ├── components/         # Reusable Compose components (MediaPreviewCard, TopBar)
         │       ├── downloads/          # DownloadsScreen (Library tab with in-app player)
         │       ├── home/               # HomeScreen (URL paste, format chips, preview)

@@ -43,7 +43,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.anydl.app.core.model.Platform
 import com.anydl.app.core.model.PostMetadata
-import com.anydl.app.core.network.CookieSessionManager
 import com.anydl.app.data.extractor.PlatformClassifier
 import com.anydl.app.data.extractor.UnifiedExtractorEngine
 import com.anydl.app.data.repository.DownloadRepository
@@ -60,8 +59,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val cookieManager = remember { CookieSessionManager(context) }
-    val extractorEngine = remember { UnifiedExtractorEngine(cookieManager) }
+    val extractorEngine = remember { UnifiedExtractorEngine() }
     val repository = remember { DownloadRepository(context) }
 
     var urlInput by remember { mutableStateOf(initialUrl ?: "") }

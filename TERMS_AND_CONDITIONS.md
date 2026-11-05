@@ -122,6 +122,6 @@ If any provision of these Terms is found to be unlawful, void, or unenforceable,
 
 For legal notices, licensing inquiries, or questions regarding these Terms and Conditions:
 - **Developer:** Biraj • Any DL Studio
-- **Project URL:** https://github.com/anydl/anydl
+- **Project URL:** https://github.com/Biraj2004/Any-DL
 - **Legal Contact:** legal@anydl.app
 

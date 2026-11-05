@@ -93,9 +93,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
-
-    // Security (EncryptedSharedPreferences for private session cookies)
-    implementation(libs.androidx.security.crypto)
 }
 
 // Automatically copy newly built release APK and AAB to the root "APK Release" directory

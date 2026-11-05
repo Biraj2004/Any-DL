@@ -41,9 +41,9 @@ flowchart LR
   - Stories and Highlights query resolver.
   - HTML fallback extractor (parsing SSR JSON hydration tags).
   - External mirror fallbacks (iGram / SSSGram / StoriesIG).
-- Implement `CookieSessionManager`:
-  - Stores authenticated session tokens in Android `EncryptedSharedPreferences`.
-  - Injects cookies into OkHttp requests via `AuthInterceptor`.
+- Implement Unified Extraction Dispatcher:
+  - Dispatches public requests across Instagram, X, Facebook, and Threads.
+  - Pure client-side streaming directly from public CDN endpoints.
 
 ### Phase 3: Persistence & WorkManager Pipeline
 - Implement `AppDatabase` (Room):

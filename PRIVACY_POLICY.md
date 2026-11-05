@@ -96,6 +96,6 @@ If this Privacy Policy is updated, the revision date at the top of this document
 
 For questions or inquiries regarding this Privacy Policy:
 - **Developer:** Biraj • Any DL Studio
-- **Project Repository:** https://github.com/anydl/anydl
+- **Project Repository:** https://github.com/Biraj2004/Any-DL
 - **Email:** privacy@anydl.app
 
