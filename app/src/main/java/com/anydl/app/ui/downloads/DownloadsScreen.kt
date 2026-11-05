@@ -1,7 +1,9 @@
 package com.anydl.app.ui.downloads
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,12 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
+import com.anydl.app.R
 import com.anydl.app.core.database.entity.DownloadEntity
 import com.anydl.app.core.model.DownloadStatus
 import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.model.Platform
 import com.anydl.app.data.repository.DownloadRepository
-import com.anydl.app.ui.components.InAppVideoPlayer
 import com.anydl.app.ui.components.PlatformSelectorTabs
 import kotlinx.coroutines.launch
 import java.io.File
@@ -74,17 +75,7 @@ fun DownloadsScreen(
     val repository = remember { DownloadRepository(context) }
 
     var selectedPlatform by remember { mutableStateOf(Platform.ALL) }
-    var activePlaybackUrl by remember { mutableStateOf<String?>(null) }
-
     val downloads by repository.getDownloadsByPlatform(selectedPlatform).collectAsState(initial = emptyList())
-
-    // In-app Video Player Dialog
-    activePlaybackUrl?.let { url ->
-        InAppVideoPlayer(
-            videoUriOrUrl = url,
-            onDismissRequest = { activePlaybackUrl = null }
-        )
-    }
 
     Column(modifier = modifier.fillMaxSize()) {
         PlatformSelectorTabs(
@@ -112,7 +103,7 @@ fun DownloadsScreen(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Storage: Phone Storage/Downloads/Any DL Downloads/ (Videos & Images)",
+                    text = "Storage: Phone Storage/Downloads/Any DL Downloads",
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -130,7 +121,7 @@ fun DownloadsScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        painter = painterResource(id = com.anydl.app.R.drawable.ic_anydl_logo),
+                        painter = painterResource(id = R.drawable.ic_anydl_logo),
                         contentDescription = null,
                         modifier = Modifier.size(64.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -159,11 +150,8 @@ fun DownloadsScreen(
                 items(downloads, key = { it.id }) { item ->
                     DownloadItemCard(
                         item = item,
-                        onPlayMedia = {
-                            val target = item.localUri ?: item.mediaUrl
-                            if (item.mediaType == MediaType.VIDEO) {
-                                activePlaybackUrl = target
-                            }
+                        onOpenMedia = {
+                            openInDefaultPlayer(context, item)
                         },
                         onShare = {
                             shareMedia(context, item)
@@ -183,14 +171,14 @@ fun DownloadsScreen(
 @Composable
 fun DownloadItemCard(
     item: DownloadEntity,
-    onPlayMedia: () -> Unit,
+    onOpenMedia: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onPlayMedia() },
+            .clickable { onOpenMedia() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
@@ -272,21 +260,11 @@ fun DownloadItemCard(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (item.status == DownloadStatus.COMPLETED) "Downloaded" else "Failed",
+                            text = if (item.status == DownloadStatus.COMPLETED) "Downloaded • Tap to open" else "Failed",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (item.status == DownloadStatus.COMPLETED) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                             fontWeight = FontWeight.Bold
                         )
-                        item.localFilePath?.let { p ->
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "• $p",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
                 }
             }
@@ -304,7 +282,57 @@ fun DownloadItemCard(
     }
 }
 
-private fun shareMedia(context: android.content.Context, item: DownloadEntity) {
+/**
+ * Directly opens downloaded file in device's default Gallery, Video Player, or Music Player.
+ */
+fun openInDefaultPlayer(context: Context, item: DownloadEntity) {
+    val targetUriStr = item.localUri
+    if (targetUriStr.isNullOrBlank()) {
+        // Fallback to checking local file path
+        val path = item.localFilePath
+        if (!path.isNullOrBlank()) {
+            val file = File(path)
+            if (file.exists()) {
+                try {
+                    val fileUri = FileProvider.getUriForFile(context, "com.anydl.app.fileprovider", file)
+                    val mime = when (item.mediaType) {
+                        MediaType.VIDEO -> "video/*"
+                        MediaType.AUDIO -> "audio/*"
+                        MediaType.IMAGE, MediaType.CAROUSEL -> "image/*"
+                    }
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(fileUri, mime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                    return
+                } catch (_: Exception) {}
+            }
+        }
+        Toast.makeText(context, "Media file not found on device", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    try {
+        val uri = Uri.parse(targetUriStr)
+        val mimeType = when (item.mediaType) {
+            MediaType.VIDEO -> "video/*"
+            MediaType.IMAGE, MediaType.CAROUSEL -> "image/*"
+            MediaType.AUDIO -> "audio/*"
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        Toast.makeText(context, "No default app found to open this media", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun shareMedia(context: Context, item: DownloadEntity) {
     val uriString = item.localUri ?: return
     try {
         val uri = Uri.parse(uriString)
@@ -315,7 +343,6 @@ private fun shareMedia(context: android.content.Context, item: DownloadEntity) {
         }
         context.startActivity(Intent.createChooser(shareIntent, "Share Media via"))
     } catch (e: Exception) {
-        // Fallback for file paths
         item.localFilePath?.let { path ->
             val file = File(path)
             if (file.exists()) {
@@ -330,4 +357,3 @@ private fun shareMedia(context: android.content.Context, item: DownloadEntity) {
         }
     }
 }
-

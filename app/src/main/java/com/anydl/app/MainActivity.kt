@@ -21,25 +21,26 @@ import com.anydl.app.ui.theme.AnyDlTheme
 
 class MainActivity : ComponentActivity() {
 
-    private var sharedUrl by mutableStateOf<String?>(null)
+    private var initialUrl by mutableStateOf<String?>(null)
 
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        // Notification permission handled
-    }
+    ) { _ -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        handleIncomingIntent(intent)
+        if (handleIncomingShare(intent)) {
+            return
+        }
+
         checkNotificationPermission()
 
         setContent {
             AnyDlTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    AppNavigation(initialSharedUrl = sharedUrl)
+                    AppNavigation(initialSharedUrl = initialUrl)
                 }
             }
         }
@@ -47,19 +48,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIncomingIntent(intent)
+        handleIncomingShare(intent)
     }
 
-    private fun handleIncomingIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val text = intent.getStringExtra(Intent.EXTRA_TEXT)
-            if (!text.isNullOrBlank()) {
-                // Extract first HTTP link from text
-                val linkRegex = Regex("""https?://[^\s]+""")
-                val foundLink = linkRegex.find(text)?.value ?: text.trim()
-                sharedUrl = foundLink
+    private fun handleIncomingShare(incomingIntent: Intent?): Boolean {
+        if (incomingIntent?.action == Intent.ACTION_SEND && incomingIntent.type?.startsWith("text/") == true) {
+            // Forward directly to the lightweight floating ShareDialogActivity
+            val shareIntent = Intent(this, ShareDialogActivity::class.java).apply {
+                putExtras(incomingIntent)
+                data = incomingIntent.data
+                clipData = incomingIntent.clipData
+                flags = Intent.FLAG_ACTIVITY_FORWARD_RESULT
             }
+            startActivity(shareIntent)
+            finish()
+            return true
         }
+        return false
     }
 
     private fun checkNotificationPermission() {
@@ -74,4 +79,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-

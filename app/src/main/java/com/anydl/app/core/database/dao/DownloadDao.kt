@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.anydl.app.core.database.entity.DownloadEntity
 import com.anydl.app.core.model.DownloadStatus
+import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.model.Platform
 import kotlinx.coroutines.flow.Flow
 
@@ -20,6 +21,12 @@ interface DownloadDao {
 
     @Query("SELECT * FROM downloads WHERE id = :id")
     suspend fun getDownloadById(id: String): DownloadEntity?
+
+    @Query("SELECT * FROM downloads WHERE mediaUrl = :mediaUrl AND status = 'COMPLETED' LIMIT 1")
+    suspend fun findCompletedByMediaUrl(mediaUrl: String): DownloadEntity?
+
+    @Query("SELECT * FROM downloads WHERE originalUrl = :originalUrl AND mediaType = :mediaType AND status = 'COMPLETED' LIMIT 1")
+    suspend fun findCompletedByOriginalUrl(originalUrl: String, mediaType: MediaType): DownloadEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDownload(download: DownloadEntity)
@@ -42,4 +49,3 @@ interface DownloadDao {
     @Query("DELETE FROM downloads")
     suspend fun clearAll()
 }
-

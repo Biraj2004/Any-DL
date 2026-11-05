@@ -1,6 +1,7 @@
 package com.anydl.app.data.repository
 
 import android.content.Context
+import android.net.Uri
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.NetworkType
@@ -14,9 +15,16 @@ import com.anydl.app.core.model.MediaItem
 import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.model.Platform
 import com.anydl.app.core.model.PostMetadata
+import com.anydl.app.service.DownloadNotificationHelper
 import com.anydl.app.service.DownloadWorker
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 import java.util.UUID
+
+sealed class EnqueueResult {
+    data class Enqueued(val count: Int) : EnqueueResult()
+    data class AlreadyDownloaded(val existingUri: String) : EnqueueResult()
+}
 
 class DownloadRepository(private val context: Context) {
 
@@ -24,6 +32,7 @@ class DownloadRepository(private val context: Context) {
     private val downloadDao = database.downloadDao()
     private val historyDao = database.searchHistoryDao()
     private val workManager = WorkManager.getInstance(context)
+    private val notificationHelper = DownloadNotificationHelper(context)
 
     fun getAllDownloads(): Flow<List<DownloadEntity>> = downloadDao.getAllDownloads()
 
@@ -45,16 +54,79 @@ class DownloadRepository(private val context: Context) {
         )
     }
 
-    suspend fun enqueueDownload(post: PostMetadata, selectedItems: List<MediaItem>) {
+    /**
+     * Checks if a media item is already downloaded and verified on disk.
+     */
+    suspend fun checkAlreadyDownloaded(mediaUrl: String): DownloadEntity? {
+        val existing = downloadDao.findCompletedByMediaUrl(mediaUrl) ?: return null
+        if (!existing.localUri.isNullOrBlank()) {
+            try {
+                val uri = Uri.parse(existing.localUri)
+                context.contentResolver.openInputStream(uri)?.use {
+                    return existing
+                }
+            } catch (_: Exception) {}
+        }
+        if (!existing.localFilePath.isNullOrBlank()) {
+            val file = File(existing.localFilePath)
+            if (file.exists()) return existing
+        }
+        return null
+    }
+
+    private fun formatDisplayTitle(post: PostMetadata, mediaItem: MediaItem): String {
+        val typeLabel = when (mediaItem.type) {
+            MediaType.VIDEO -> "Video"
+            MediaType.AUDIO -> "Audio"
+            MediaType.IMAGE, MediaType.CAROUSEL -> "Photo"
+        }
+        val cleanHandle = post.authorHandle.removePrefix("@").trim()
+        val cleanName = post.authorName.trim()
+        val author = when {
+            cleanHandle.isNotBlank() -> cleanHandle
+            cleanName.isNotBlank() -> cleanName
+            else -> null
+        }
+        return if (author != null) {
+            "$typeLabel by $author"
+        } else {
+            "$typeLabel from ${post.platform.displayName}"
+        }
+    }
+
+    /**
+     * Enqueues downloads with duplication protection. If all items already exist,
+     * triggers 'Already downloaded' notifications and avoids duplicate writes.
+     */
+    suspend fun enqueueDownload(post: PostMetadata, selectedItems: List<MediaItem>): EnqueueResult {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
+        var enqueuedCount = 0
+        var lastAlreadyDownloadedUri: String? = null
+
         selectedItems.forEachIndexed { index, mediaItem ->
+            val title = formatDisplayTitle(post, mediaItem)
+
+            // Check duplication first
+            val existing = checkAlreadyDownloaded(mediaItem.downloadUrl)
+            if (existing != null && !existing.localUri.isNullOrBlank()) {
+                val notifId = mediaItem.downloadUrl.hashCode()
+                notificationHelper.showAlreadyDownloadedNotification(
+                    id = notifId,
+                    title = title,
+                    uriString = existing.localUri ?: "",
+                    mediaType = mediaItem.type
+                )
+                lastAlreadyDownloadedUri = existing.localUri
+                return@forEachIndexed
+            }
+
             val downloadId = UUID.randomUUID().toString()
             val ext = when (mediaItem.type) {
                 MediaType.VIDEO -> "mp4"
-                MediaType.AUDIO -> "m4a"
+                MediaType.AUDIO -> "mp3"
                 MediaType.IMAGE, MediaType.CAROUSEL -> "jpg"
             }
             val filename = "AnyDL_${post.platform.name.lowercase()}_${post.authorHandle}_${System.currentTimeMillis()}_$index.$ext"
@@ -79,7 +151,7 @@ class DownloadRepository(private val context: Context) {
                 .putString(DownloadWorker.KEY_MEDIA_URL, mediaItem.downloadUrl)
                 .putString(DownloadWorker.KEY_FILENAME, filename)
                 .putString(DownloadWorker.KEY_MEDIA_TYPE, mediaItem.type.name)
-                .putString(DownloadWorker.KEY_TITLE, "${post.platform.displayName} - ${post.authorHandle}")
+                .putString(DownloadWorker.KEY_TITLE, title)
                 .build()
 
             val workRequest = OneTimeWorkRequestBuilder<DownloadWorker>()
@@ -89,6 +161,13 @@ class DownloadRepository(private val context: Context) {
                 .build()
 
             workManager.enqueue(workRequest)
+            enqueuedCount++
+        }
+
+        return if (enqueuedCount == 0 && lastAlreadyDownloadedUri != null) {
+            EnqueueResult.AlreadyDownloaded(lastAlreadyDownloadedUri!!)
+        } else {
+            EnqueueResult.Enqueued(enqueuedCount)
         }
     }
 
@@ -96,4 +175,3 @@ class DownloadRepository(private val context: Context) {
         downloadDao.deleteDownloadById(id)
     }
 }
-

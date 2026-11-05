@@ -122,7 +122,8 @@ Any DL/
         ├── AndroidManifest.xml         # Manifest, permissions, share intent receiver
         ├── java/com/anydl/app/
         │   ├── AnyDlApplication.kt     # Application class initializing WorkManager
-        │   ├── MainActivity.kt         # Single-activity host and share intent router
+        │   ├── MainActivity.kt         # Single-activity host and primary UI container
+        │   ├── ShareDialogActivity.kt  # Seal-style floating modal bottom sheet for share intents
         │   ├── core/
         │   │   ├── database/           # Room Database, DAOs, and entities
         │   │   ├── model/              # Domain models (Platform, MediaType, MediaItem)
@@ -138,12 +139,12 @@ Any DL/
         │   │   │   └── UnifiedExtractorEngine.kt# Engine delegating to platform extractors
         │   │   └── repository/         # DownloadRepository managing WorkManager & Room
         │   ├── service/
-        │   │   ├── DownloadNotificationHelper.kt # Foreground notification manager
+        │   │   ├── DownloadNotificationHelper.kt # Grouped notifications & Gallery tap-to-open
         │   │   ├── DownloadWorker.kt   # WorkManager CoroutineWorker for file transfers
         │   │   └── MediaStoreSaver.kt  # Android Scoped Storage MediaStore persistence
         │   └── ui/
         │       ├── components/         # Reusable Compose components (MediaPreviewCard, TopBar)
-        │       ├── downloads/          # DownloadsScreen (Library tab with in-app player)
+        │       ├── downloads/          # DownloadsScreen (Library tab launching default Gallery/Player)
         │       ├── home/               # HomeScreen (URL paste, format chips, preview)
         │       ├── navigation/         # AppNavigation (3-tab bottom bar: Downloader, Library, Settings)
         │       ├── settings/           # SettingsScreen (preferences, legal dialogs, storage path)

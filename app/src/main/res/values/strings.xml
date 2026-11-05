@@ -8,7 +8,6 @@
     <!-- Navigation Tabs -->
     <string name="tab_home">Downloader</string>
     <string name="tab_downloads">Library</string>
-    <string name="tab_browser">Web Login</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Platform Names -->
@@ -19,16 +18,16 @@
     <string name="platform_threads">Threads</string>
 
     <!-- Home Screen -->
-    <string name="input_url_hint">Paste link from Instagram, X, Facebook, or Threads</string>
+    <string name="input_url_hint">Paste link</string>
     <string name="btn_paste">Paste</string>
     <string name="btn_fetch">Fetch Media</string>
     <string name="btn_download_now">Download Now</string>
     <string name="btn_download_selected">Download Selected (%1$d)</string>
-    <string name="btn_extract_audio">Extract Audio (MP3/M4A)</string>
+    <string name="btn_extract_audio">Extract Audio (MP3)</string>
     <string name="carousel_select_prompt">Select items to download</string>
     <string name="status_fetching">Extracting media info…</string>
     <string name="status_ready">Ready to download</string>
-    <string name="auto_detected_clipboard">Instagram link detected in clipboard</string>
+    <string name="auto_detected_clipboard">Link detected in clipboard</string>
 
     <!-- Library / Downloads Screen -->
     <string name="library_title">Downloaded Media</string>
@@ -38,18 +37,23 @@
     <string name="filter_videos">Videos</string>
     <string name="filter_photos">Photos</string>
     <string name="filter_audio">Audio</string>
-    <string name="action_open">Play / View</string>
+    <string name="action_open">Open in Gallery</string>
     <string name="action_share">Share</string>
     <string name="action_delete">Delete</string>
     <string name="confirm_delete_title">Delete Media?</string>
     <string name="confirm_delete_msg">This will remove the file from your device storage.</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_name">Media Downloads</string>
-    <string name="notification_channel_desc">Shows progress of ongoing media downloads.</string>
-    <string name="downloading_notification_title">Downloading %1$s</string>
-    <string name="download_complete_title">Download Complete</string>
-    <string name="download_failed_title">Download Failed</string>
+    <string name="notification_channel_name">Any DL Downloads</string>
+    <string name="notification_channel_desc">Realtime progress, completion alerts, and status notifications for media downloads.</string>
+    <string name="downloading_notification_title">Downloading: %1$s</string>
+    <string name="download_finished_title">Download finished</string>
+    <string name="download_finished_tap">Tap to open in Gallery</string>
+    <string name="already_downloaded_title">Already downloaded</string>
+    <string name="already_downloaded_tap">Tap to open in Gallery</string>
+    <string name="download_failed_title">Download failed</string>
+    <string name="notification_permission_title">Notification Permission</string>
+    <string name="notification_permission_desc">Allow notifications so Any DL can display download progress in your status bar and notify you when media is ready.</string>
 
     <!-- Settings & About -->
     <string name="settings_title">Settings</string>
@@ -58,7 +62,7 @@
     <string name="pref_auto_download_summary">Automatically begin downloading when a supported link is copied</string>
     <string name="pref_dark_theme_title">Dark Theme</string>
     <string name="pref_storage_location_title">Storage Location</string>
-    <string name="pref_storage_location_default">Default (Movies / Pictures / Music)</string>
+    <string name="pref_storage_location_default">Phone Storage/Downloads/Any DL Downloads</string>
     <string name="section_about">About</string>
     <string name="about_title">About Any DL</string>
     <string name="about_version_label">Version 1.0.0 (Release Build)</string>
@@ -70,7 +74,5 @@
     <!-- Errors -->
     <string name="error_invalid_url">Unsupported or invalid link. Please provide a valid link from Instagram, X, Facebook, or Threads.</string>
     <string name="error_network">Network error. Please check your internet connection and try again.</string>
-    <string name="error_private_account">This post is from a private account. Log in via the Web Login tab to download it.</string>
     <string name="error_not_found">Media not found or was removed by the author.</string>
 </resources>
-

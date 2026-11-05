@@ -7,7 +7,6 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.anydl.app.core.database.AnyDlDatabase
-import com.anydl.app.core.model.DownloadStatus
 import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.network.NetworkClient
 import kotlinx.coroutines.Dispatchers
@@ -46,8 +45,13 @@ class DownloadWorker(
 
         val notificationId = downloadId.hashCode()
 
-        // Set Foreground Service
-        val initialNotification = notificationHelper.buildProgressNotification(title, 0, isIndeterminate = true).build()
+        // Set Foreground Service with initial connecting notification
+        val initialNotification = notificationHelper.buildProgressNotification(
+            title = title,
+            progress = 0,
+            isIndeterminate = true
+        ).build()
+
         val foregroundInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(notificationId, initialNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -83,16 +87,20 @@ class DownloadWorker(
                         val progressPercent = ((written * 100) / totalBytes).toInt()
                         if (progressPercent > lastReportedPercent) {
                             lastReportedPercent = progressPercent
-                            // Update DB & Notification
-                            notificationHelper.buildProgressNotification(title, progressPercent).let { builder ->
-                                val notification = builder.build()
-                                val updatedFg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                    ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-                                } else {
-                                    ForegroundInfo(notificationId, notification)
-                                }
-                                setForegroundAsync(updatedFg)
+                            // Update Notification with exact byte counts
+                            val updatedNotif = notificationHelper.buildProgressNotification(
+                                title = title,
+                                progress = progressPercent,
+                                totalBytes = totalBytes,
+                                downloadedBytes = written
+                            ).build()
+
+                            val updatedFg = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                ForegroundInfo(notificationId, updatedNotif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                            } else {
+                                ForegroundInfo(notificationId, updatedNotif)
                             }
+                            setForegroundAsync(updatedFg)
                         }
                     }
                 }
@@ -104,7 +112,14 @@ class DownloadWorker(
                 uri = saveResult.uri.toString()
             )
 
-            notificationHelper.showCompletionNotification(notificationId, title, saveResult.displayPath)
+            // Show persistent finished notification with Gallery PendingIntent
+            notificationHelper.showCompletionNotification(
+                id = notificationId,
+                title = title,
+                uriString = saveResult.uri.toString(),
+                mediaType = mediaType
+            )
+
             Result.success()
         } catch (e: Exception) {
             database.downloadDao().markFailed(downloadId, e.message ?: "Download failed")
@@ -113,4 +128,3 @@ class DownloadWorker(
         }
     }
 }
-

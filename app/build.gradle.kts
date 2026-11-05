@@ -89,10 +89,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 
-    // Media & Image Loading
+    // Image Loading
     implementation(libs.coil.compose)
-    implementation(libs.androidx.media3.exoplayer)
-    implementation(libs.androidx.media3.ui)
 }
 
 // Automatically copy newly built release APK and AAB to the root "APK Release" directory

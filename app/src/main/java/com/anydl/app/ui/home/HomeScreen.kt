@@ -1,7 +1,14 @@
 package com.anydl.app.ui.home
 
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,8 +27,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,13 +51,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.anydl.app.core.model.Platform
 import com.anydl.app.core.model.PostMetadata
 import com.anydl.app.data.extractor.PlatformClassifier
 import com.anydl.app.data.extractor.UnifiedExtractorEngine
 import com.anydl.app.data.repository.DownloadRepository
+import com.anydl.app.data.repository.EnqueueResult
 import com.anydl.app.ui.components.MediaPreviewCard
 import com.anydl.app.ui.components.PlatformSelectorTabs
 import kotlinx.coroutines.launch
@@ -67,12 +82,31 @@ fun HomeScreen(
     var isLoading by remember { mutableStateOf(false) }
     var extractedPost by remember { mutableStateOf<PostMetadata?>(null) }
 
+    // Notification Permission State
+    var hasNotificationPermission by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+        )
+    }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted
+    }
+
     // Auto-detect URL from initial intent
     LaunchedEffect(initialUrl) {
         if (!initialUrl.isNullOrBlank()) {
             urlInput = initialUrl
             selectedPlatform = PlatformClassifier.classify(initialUrl)
-            // Auto fetch if given via share intent
             isLoading = true
             scope.launch {
                 val result = extractorEngine.extract(initialUrl)
@@ -91,6 +125,52 @@ fun HomeScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
+        // Notification Permission Banner (Non-silent request)
+        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = "Notification",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Enable Download Alerts",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Get realtime status bar progress and tap to open media in your Gallery.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text("Allow")
+                    }
+                }
+            }
+        }
+
         // Platform filter tabs
         PlatformSelectorTabs(
             selectedPlatform = selectedPlatform,
@@ -114,12 +194,19 @@ fun HomeScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(text = "Paste link from Instagram, X, FB, Threads…") },
+                placeholder = if (urlInput.isEmpty()) {
+                    {
+                        Text(
+                            text = "Paste link",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        )
+                    }
+                } else null,
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
                 ),
                 trailingIcon = {
                     Row {
@@ -205,8 +292,15 @@ fun HomeScreen(
                 post = post,
                 onDownloadSelected = { selectedItems ->
                     scope.launch {
-                        repository.enqueueDownload(post, selectedItems)
-                        snackbarHostState.showSnackbar("Download started! Check the Library tab.")
+                        val res = repository.enqueueDownload(post, selectedItems)
+                        when (res) {
+                            is EnqueueResult.AlreadyDownloaded -> {
+                                snackbarHostState.showSnackbar("Already downloaded! Tap notification to open in Gallery.")
+                            }
+                            is EnqueueResult.Enqueued -> {
+                                snackbarHostState.showSnackbar("Download started! Track progress in status bar.")
+                            }
+                        }
                     }
                 },
                 onDownloadAudioOnly = {
@@ -219,8 +313,15 @@ fun HomeScreen(
                                 qualityLabel = "Audio Track",
                                 filename = "$baseName.mp3"
                             )
-                            repository.enqueueDownload(post, listOf(audioItem))
-                            snackbarHostState.showSnackbar("Extracting audio… Check Library tab.")
+                            val res = repository.enqueueDownload(post, listOf(audioItem))
+                            when (res) {
+                                is EnqueueResult.AlreadyDownloaded -> {
+                                    snackbarHostState.showSnackbar("Audio already downloaded! Check your Music player.")
+                                }
+                                is EnqueueResult.Enqueued -> {
+                                    snackbarHostState.showSnackbar("Extracting audio… Track in status bar.")
+                                }
+                            }
                         }
                     }
                 }
@@ -228,4 +329,3 @@ fun HomeScreen(
         }
     }
 }
-

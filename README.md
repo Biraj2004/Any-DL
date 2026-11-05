@@ -88,7 +88,8 @@ app/src/main/
 ├── AndroidManifest.xml                  # Scoped storage, FileProvider & Share Targets
 ├── java/com/anydl/app/
 │   ├── AnyDlApplication.kt             # Application class initializing WorkManager
-│   ├── MainActivity.kt                 # Single-activity Compose host + Share intent receiver
+│   ├── MainActivity.kt                 # Single-activity Compose host
+│   ├── ShareDialogActivity.kt          # Seal-style floating modal bottom sheet for share intents
 │   ├── core/
 │   │   ├── database/                   # Room SQLite database (AnyDlDatabase, DownloadEntity)
 │   │   ├── model/                      # Domain models (Platform, MediaType, MediaItem, PostMetadata)
@@ -108,8 +109,8 @@ app/src/main/
 │   │   ├── DownloadNotificationHelper.kt# Progress & completion status notifications
 │   │   └── MediaStoreSaver.kt          # Android Scoped Storage media pipeline
 │   └── ui/
-│       ├── components/                 # TopBar, MediaPreviewCard, InAppVideoPlayer, Tabs
-│       ├── downloads/                  # Downloads library with in-app playback & sharing
+│       ├── components/                 # TopBar, MediaPreviewCard, PlatformSelectorTabs
+│       ├── downloads/                  # Downloads library with Gallery/Music player launch & sharing
 │       ├── home/                       # Clipboard auto-detect, URL fetch, instant preview
 │       ├── navigation/                 # Navigation graph & bottom navigation bar
 │       ├── settings/                   # Storage info, auto-download toggles, attribution
