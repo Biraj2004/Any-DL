@@ -182,4 +182,12 @@ If any downstream strategy resolves the multi-slide carousel (`size > 1`), that 
 - **Share Links**: `https://www.instagram.com/share/p/{shortcode}/` or `/share/{token}/` (Follows 302 redirects)
 - **Audio Tracks**: `https://www.instagram.com/reels/audio/{audioId}/`
 
+### 7.4 Gated, Age-Restricted, or Session-Restricted Posts (Meta Error 1357031)
+- **The Challenge**: Certain Instagram posts appear fully accessible inside the official Instagram mobile app when the user is logged in, but fail when fetched by Any DL or external tools.
+- **Root Cause**: When a post includes copyrighted audio tracks with regional restrictions, contains age-gated media (18+), or involves collaborators with restricted audience settings, Meta blocks all unauthenticated web crawlers and API queries, returning `{"error":1357031,"errorSummary":"This content is no longer available"}` or an empty `httpErrorPage`.
+- **Any DL Handling**: 
+  1. Preserves URL query parameters (`img_index`, `obrf`, etc.) during canonical resolution to respect incoming routing tokens.
+  2. Provides clear, informative error messages informing the user that Meta is enforcing access restrictions on that specific post, rather than displaying an ambiguous generic failure.
+
+
 

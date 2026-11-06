@@ -36,6 +36,7 @@ class UnifiedExtractorEngine {
                 url.contains("fb.watch/") ||
                 url.contains("/share/") ||
                 url.contains("redd.it/") ||
+                url.contains("/s/") ||
                 url.contains("bit.ly/") ||
                 url.contains("tinyurl.com/")
 

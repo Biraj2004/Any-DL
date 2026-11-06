@@ -2,7 +2,7 @@
 
 Reddit hosts user-submitted media across various subreddits and formats, including native video posts (`v.redd.it`), multi-image photo galleries, and single-image posts.
 
-This document specifies how **Any DL** extracts media from Reddit links.
+This document specifies how **Any DL** extracts media from Reddit links without third-party APIs or server proxies.
 
 ---
 
@@ -25,103 +25,101 @@ Reddit extraction in Any DL implements a resilient multi-tier fallback architect
 Reddit URL Input
       │
       ▼
-Canonical URL & Shortcode Isolation
+Canonical URL & Shortcode Isolation (Follows /s/ redirects)
       │
-      ├─► Strategy 1: Direct JSON API (`.json?raw_json=1`)
-      │     └─► Fast, unauthenticated, provides full structured payload
+      ├─► Strategy 1: Public Embed Player API (`embed.reddit.com`)
+      │     └─► Highest reliability, unblocked, provides muxed progressive MP4s
       │
-      ├─► Strategy 2: Old Reddit Endpoint (`old.reddit.com/.../.json`)
-      │     └─► Resilient JSON fallback if modern endpoints rate-limit
+      ├─► Strategy 2: RSS Feed Protocol (`.rss` crawler endpoint)
+      │     └─► Light XML payload with CDATA media references
       │
-      └─► Strategy 3: OpenGraph & Shreddit Player SSR
+      ├─► Strategy 3: Direct JSON API (`.json?raw_json=1` + over18 cookie)
+      │     └─► Structured JSON with media_metadata and reddit_video
+      │
+      ├─► Strategy 4: Old Reddit JSON (`old.reddit.com/.../.json` + over18 cookie)
+      │     └─► Legacy JSON format bypassing modern rate limits
+      │
+      └─► Strategy 5: OpenGraph & Shreddit Player SSR
             └─► HTML scraping fallback for edge cases
 ```
 
 ---
 
-## 3. Tier 1: Direct JSON API Protocol
+## 3. Tier 1: Public Embed Player API Protocol
 
-### Request Construction
-Reddit allows public programmatic inspection by appending `.json` to canonical permalinks:
+### 3.1 Background & Unblocked Access
+In recent platform updates, Reddit restricted direct unauthenticated `.json` requests on `www.reddit.com` with `HTTP 403: Blocked`. However, Reddit's official embedded widget (`https://embed.reddit.com/r/{sub}/comments/{id}/`) remains publicly accessible without authentication.
 
+### 3.2 Endpoint Construction
+```http
+GET https://embed.reddit.com/r/{subreddit}/comments/{postId}/
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
 ```
-GET https://www.reddit.com/by_id/t3_{id}.json?raw_json=1
-User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36
-Accept: application/json
-```
 
-### Video Extraction
-Native Reddit videos (`v.redd.it`) provide progressive fallback streams within `secure_media` or `media`:
+### 3.3 Video Stream Extraction (`packaged-media-json`)
+Native Reddit video embeds render a `<shreddit-player>` tag with an HTML-escaped `packaged-media-json` attribute containing progressive muxed MP4 streams:
 
 ```json
-"reddit_video": {
-    "fallback_url": "https://v.redd.it/{id}/DASH_1080.mp4?source=fallback",
-    "height": 1080,
-    "width": 1920,
-    "duration": 45,
-    "is_gif": false
+{
+  "playbackMp4Url": "https://packaged-media.redd.it/{hash}/pb/m2-res_1280p.mp4?m=DASHPlaylist.mpd&...",
+  "resolution": "1280p",
+  "hasAudio": true
 }
 ```
 
-Any DL selects `fallback_url` directly for progressive MP4 download.
+Any DL selects the highest available progressive stream (e.g. 1080p or 1280p HD). Because these streams are served from `packaged-media.redd.it`, audio and video are pre-muxed in a standard progressive MP4 container with stereo AAC audio, eliminating the need for client-side DASH assembly or FFmpeg.
 
-### Multi-Image Gallery Extraction
-Reddit photo galleries contain an ordered `gallery_data.items` array and a `media_metadata` dictionary:
+### 3.4 Image Extraction & Full-Resolution Enhancement
+Reddit embed pages provide image previews hosted on `preview.redd.it` (e.g. `https://preview.redd.it/{token}-v0-{id}.jpeg?width=640&...`).
 
-```json
-"gallery_data": {
-    "items": [
-        { "media_id": "item1_id", "id": 1 },
-        { "media_id": "item2_id", "id": 2 }
-    ]
-},
-"media_metadata": {
-    "item1_id": {
-        "status": "valid",
-        "e": "Image",
-        "m": "image/jpg",
-        "s": {
-            "u": "https://preview.redd.it/item1_id.jpg?width=1080&...",
-            "x": 1080,
-            "y": 1350
-        }
-    }
-}
+Any DL parses the original image token and transforms it to the lossless, uncompressed full-resolution CDN source:
 ```
-
-Any DL iterates over each item in `gallery_data.items`, resolving the full-resolution image URL from `s.u` or `s.gif`, and builds card-based selectable items.
+https://preview.redd.it/...-v0-{id}.jpeg -> https://i.redd.it/{id}.jpeg
+```
+This guarantees the user receives the original full-fidelity image as uploaded by the author.
 
 ---
 
-## 4. Tier 2: OpenGraph SSR HTML Fallback
+## 4. Tier 2: RSS Feed Protocol
 
-When JSON endpoints are unavailable or require session context:
-- Extract `og:video` and `og:video:secure_url` for video streams.
-- Extract `<shreddit-player src="...">` attributes.
-- Extract `og:image` for single photo submissions.
+Reddit generates public RSS feeds by appending `.rss` to any post or subreddit URL:
+```
+https://www.reddit.com/r/{subreddit}/comments/{id}/.rss
+```
+Crawler User-Agents receive XML containing the post title, author name, and CDATA description with embedded media links, providing an immediate unblocked fallback.
 
 ---
 
-## 5. Production Challenges & Resolutions
+## 5. Tier 3 & 4: Direct & Old Reddit JSON with Age Verification
 
-### 5.1 Mobile Share Links & Canonical Redirection
-Mobile Reddit app shares output shortened URLs like: `https://www.reddit.com/r/{subreddit}/s/{shareId}`.
-These endpoints issue HTTP 302 redirects to the canonical submission permalink (`/r/{subreddit}/comments/{id}/{slug}/`). Any DL pre-resolves the redirection chain before initiating API queries.
-
-### 5.2 Progressive Video Audio Muxing
-Native Reddit videos (`v.redd.it`) hosted via DASH separate video and audio into distinct tracks (`DASH_1080.mp4` and `DASH_AUDIO_128.mp4`). To avoid requiring client-side FFmpeg or transcoding overhead, Any DL extracts the progressive `fallback_url`:
-```kotlin
-val fallbackUrl = redditVideo.optString("fallback_url") // Progressive MP4 with muxed audio
+For standard and legacy endpoints:
+```http
+GET https://www.reddit.com/comments/{id}.json?raw_json=1
+Cookie: over18=1
 ```
+Injecting `Cookie: over18=1` bypasses the Reddit NSFW gate that redirects unauthenticated users to `/login/?reason=lor2`.
 
-### 5.3 Gallery Cross-Referencing & Entity Decoding
-Reddit photo galleries split metadata between `gallery_data.items` (which stores the ordering and media IDs) and `media_metadata` (which stores image URLs under `s.u` or `s.gif`). Any DL correlates these dictionaries and passes raw image URLs through `HtmlEntityDecoder` to clean escaped ampersands (`&amp;` -> `&`).
+---
 
-### 5.4 Canonical Reddit Link Formats
+## 6. Production Challenges & Resolutions
+
+### 6.1 Mobile Share Links & Shortlink Redirection
+Mobile Reddit applications export URLs with a shortened share token: `https://www.reddit.com/r/{sub}/s/{shareId}`.
+- *Problem*: Naive scrapers treating `/s/` as a post ID fail because `/s/{shareId}` is a temporary redirect route.
+- *Resolution*: `UnifiedExtractorEngine.kt` recognizes `/s/` links and resolves them via HTTP 302 redirection before extractor routing.
+
+### 6.2 The Unauthenticated 403 Block
+- *Problem*: Direct requests to `www.reddit.com/.../.json` return `HTTP 403: Blocked` to all non-logged-in clients.
+- *Resolution*: Shifted primary extraction tier to `embed.reddit.com`, which serves `packaged-media-json` with zero authentication barriers.
+
+### 6.3 Split DASH Streams vs. Progressive MP4
+- *Problem*: Reddit DASH streams split video and audio tracks, resulting in silent video downloads.
+- *Resolution*: Extraction targets `packaged-media.redd.it` and `fallback_url`, which provide fully muxed progressive MP4 containers with stereo AAC audio.
+
+### 6.4 Canonical Link Formats
 - **Post Permalinks**: `https://www.reddit.com/r/{subreddit}/comments/{id}/{title}/`
 - **Short Share Links**: `https://www.reddit.com/r/{subreddit}/s/{shareId}`
 - **Direct Shortlinks**: `https://redd.it/{id}`
 - **Video Shortlinks**: `https://v.redd.it/{id}`
 - **Gallery Links**: `https://www.reddit.com/gallery/{id}`
-
-

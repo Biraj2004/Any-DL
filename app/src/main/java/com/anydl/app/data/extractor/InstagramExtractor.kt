@@ -28,24 +28,24 @@ class InstagramExtractor : MediaExtractor {
         val shortcode = PlatformClassifier.extractShortcodeOrId(resolvedUrl, Platform.INSTAGRAM)
             ?: PlatformClassifier.extractShortcodeOrId(url, Platform.INSTAGRAM)
 
-        val finalCode = shortcode ?: run {
+        val finalCode = (shortcode ?: run {
             val parts = resolvedUrl.split("/").filter { it.isNotBlank() }
             val pIdx = parts.indexOfFirst { it == "p" || it == "reel" || it == "reels" }
-            if (pIdx != -1 && pIdx < parts.size - 1) parts[pIdx + 1] else null
-        } ?: return@withContext Result.failure(
+            if (pIdx != -1 && pIdx < parts.size - 1) parts[pIdx + 1].substringBefore("?") else null
+        })?.substringBefore("?") ?: return@withContext Result.failure(
             IllegalArgumentException("Could not extract Instagram shortcode from URL: $url")
         )
 
-        val targetEndpoints = if (resolvedUrl.contains("/p/")) {
-            listOf(
-                "https://www.instagram.com/p/$finalCode/",
-                "https://www.instagram.com/reel/$finalCode/"
-            )
+        val targetEndpoints = mutableListOf<String>()
+        if (resolvedUrl.isNotBlank() && resolvedUrl.startsWith("http")) {
+            targetEndpoints.add(resolvedUrl)
+        }
+        if (resolvedUrl.contains("/p/")) {
+            targetEndpoints.add("https://www.instagram.com/p/$finalCode/")
+            targetEndpoints.add("https://www.instagram.com/reel/$finalCode/")
         } else {
-            listOf(
-                "https://www.instagram.com/reel/$finalCode/",
-                "https://www.instagram.com/p/$finalCode/"
-            )
+            targetEndpoints.add("https://www.instagram.com/reel/$finalCode/")
+            targetEndpoints.add("https://www.instagram.com/p/$finalCode/")
         }
 
         var singlePhotoFallback: PostMetadata? = null
@@ -108,7 +108,7 @@ class InstagramExtractor : MediaExtractor {
         }
 
         return@withContext Result.failure(
-            Exception("Failed to extract Instagram media. Post may be private or deleted.")
+            Exception("Could not extract media. This Instagram post may be private, age-restricted, region-locked, or requires an active Instagram login session.")
         )
     }
 

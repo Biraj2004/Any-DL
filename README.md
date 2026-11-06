@@ -129,7 +129,7 @@ All architectural analyses, protocol specifications, and implementation guides a
 7. [**07. X (Twitter) Download Protocol Spec**](guide/07_X_TWITTER_DOWNLOAD_SPEC.md): Syndication CDN API protocol (`cdn.syndication.twimg.com/tweet-result`), real-time base-36 token calculation, adaptive bitrate MP4 variant selection, and original image URL parsing.
 8. [**08. Facebook Download Protocol Spec**](guide/08_FACEBOOK_DOWNLOAD_SPEC.md): Short link redirection handling, SSR progressive MP4 stream extraction (`browser_native_hd_url`), escaped script quote matching, and HTML entity decoding.
 9. [**09. Threads Download Protocol Spec**](guide/09_THREADS_DOWNLOAD_SPEC.md): Meta Threads GraphQL web queries, recursive Relay hydration parsing, multi-image carousel extraction, and progressive video matching.
-10. [**10. Reddit Download Protocol Spec**](guide/10_REDDIT_DOWNLOAD_SPEC.md): Direct JSON API parsing, progressive v.redd.it MP4 extraction, multi-image galleries, and OpenGraph SSR fallback.
+10. [**10. Reddit Download Protocol Spec**](guide/10_REDDIT_DOWNLOAD_SPEC.md): Public Embed Player API, muxed progressive MP4 extraction (`packaged-media.redd.it`), uncompressed original images, and multi-image galleries.
 
 ### Part III: Google Play Store Publication
 11. [**11. Google Play Store Readiness Guide**](guide/11_GOOGLE_PLAY_STORE_READINESS_GUIDE.md): Complete Play Console submission playbook: metadata copywriting, Data Safety questionnaire answers, Advertising ID removal, and signed App Bundle (`.aab`) generation.

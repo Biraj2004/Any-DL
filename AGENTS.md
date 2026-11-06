@@ -171,9 +171,12 @@ Any DL/
 2. **Key Challenge - Collaborative Carousels**:
    - Posts co-authored by multiple creators (`author and X others`) hide child items inside `edge_sidecar_to_children.edges` or omit them entirely from unauthenticated crawler SSR HTML (only rendering a single cover photo in `og:image`).
    - *Resolution*: Multi-tier crawler orchestration. If Strategy 1 produces only a single photo, it is preserved as `singlePhotoFallback` while querying Strategy 2 (Polaris Logged-Out GraphQL with `doc_id: 27130156389949648`) and Strategy 3 (Instagram Private Media Info API). When any downstream strategy extracts multi-slide arrays (`size > 1`), the full carousel is returned.
-3. **Regex & Entity Parsing**:
+3. **Key Challenge - Gated, Age-Restricted & Session-Restricted Posts**:
+   - Posts containing licensed/copyrighted audio tracks, age-restricted content, or restricted collaborator audiences return `{"error":1357031,"errorSummary":"This content is no longer available"}` or an empty `httpErrorPage` to unauthenticated web crawlers while remaining visible inside a signed-in Instagram mobile app.
+   - *Resolution*: Canonical endpoint resolution preserves URL query tokens (e.g. `img_index`, `obrf`) and provides descriptive user error handling detailing that Meta is enforcing a session/restriction block on that item.
+4. **Regex & Entity Parsing**:
    - Embedded JSON scripts escape slashes as `\/` and query characters as `\u0025`, `\u0026`. All URLs are normalized via `cleanEscapedUrl()` and titles unescaped with `HtmlEntityDecoder`.
-4. **Progressive Stream Priority**:
+5. **Progressive Stream Priority**:
    - Progressive streams with muxed H.264 video and stereo AAC audio are prioritized by matching `xpv_progressive` or base64 `vencode_tag=xpv_progressive`.
 
 ### 5.2 X (Twitter) Extraction (`TwitterXExtractor.kt`)
@@ -211,9 +214,13 @@ Any DL/
    - Mobile Share Links: `https://www.reddit.com/r/{sub}/s/{shareId}`
    - Shortlinks: `https://redd.it/{id}` or `https://v.redd.it/{id}`
    - Galleries: `https://www.reddit.com/gallery/{id}`
-2. **Key Challenge - Gallery Data Resolution & Split Video Streams**:
-   - Multi-image galleries store ordering in `gallery_data.items` and high-res image sources under `media_metadata.{id}.s.u`.
-   - *Resolution*: Direct unauthenticated JSON API querying (`.json?raw_json=1`) with custom User-Agent, progressive `fallback_url` extraction for `v.redd.it` videos, and gallery item assembly with HTML entity decoding.
+2. **Key Challenge - Unauthenticated API Blocks & Split Video Streams**:
+   - Reddit completely blocked unauthenticated `.json` requests on `www.reddit.com` with `HTTP 403: Blocked`, and redirects NSFW subreddits to login pages. Furthermore, native Reddit video streams (`v.redd.it`) traditionally separate video and audio tracks.
+   - *Resolution*: Multi-tier modern embed engine:
+     - Strategy 1: Public Embed Player API (`https://embed.reddit.com/r/{sub}/comments/{id}/`). Parses `<shreddit-player>` with `packaged-media-json`, yielding direct progressive MP4 streams from `packaged-media.redd.it` with muxed stereo AAC audio at multiple resolutions (1080p, 720p, 480p).
+     - Strategy 2: High-resolution image transformation: converts compressed `preview.redd.it` URLs directly to lossless `i.redd.it/{id}.{ext}` original files.
+     - Strategy 3: Mobile share redirection: resolves `/s/{shareId}` links directly to canonical comment endpoints in `UnifiedExtractorEngine.kt`.
+     - Strategy 4: Fallback strategies including unblocked RSS feeds, age-gate cookie injection (`Cookie: over18=1`), and OpenGraph SSR parsing.
 
 ---
 
