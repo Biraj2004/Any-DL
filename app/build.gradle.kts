@@ -17,6 +17,9 @@ android {
         versionCode = 5
         versionName = "1.0.4"
 
+        resValue("string", "app_version", versionName ?: "1.0.4")
+        resValue("string", "about_version_label", "Version ${versionName ?: "1.0.4"} (Release Build)")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

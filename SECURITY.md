@@ -12,7 +12,8 @@ Security updates, protocol patches, and vulnerability remediations are actively 
 
 | Version | Supported | Status |
 | :--- | :--- | :--- |
-| **v1.0.3+** | Yes | Currently supported (active release). |
+| **v1.0.4+** | Yes | Currently supported (active release). |
+| **v1.0.3** | No | Superseded by v1.0.4. |
 | **v1.0.2** | No | Superseded by v1.0.3. |
 | **v1.0.1** | No | Superseded by v1.0.3. |
 | **v1.0.0** | No | Initial public release. |

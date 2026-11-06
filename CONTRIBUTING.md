@@ -109,7 +109,7 @@ Before submitting your changes, run this checklist:
 Use conventional commits formatted in plain ASCII:
 - `feat: add support for platform audio extraction`
 - `fix: resolve redirect handling for short links`
-- `docs: update protocol specifications for v1.0.3`
+- `docs: update protocol specifications`
 - `refactor: clean up viewmodel state handling`
 
 ### Step 5: Open a Pull Request
