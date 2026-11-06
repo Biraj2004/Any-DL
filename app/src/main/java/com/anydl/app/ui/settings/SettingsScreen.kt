@@ -59,6 +59,11 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val currentVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: BuildConfig.VERSION_NAME
+    }
     val prefs = remember { context.getSharedPreferences("anydl_settings", Context.MODE_PRIVATE) }
     var autoDownload by remember { mutableStateOf(prefs.getBoolean("auto_download", false)) }
 
@@ -278,7 +283,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Any DL v${BuildConfig.VERSION_NAME}",
+                            text = "Any DL v$currentVersion",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -435,7 +440,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Current version: v${BuildConfig.VERSION_NAME}",
+                    text = "Current version: v$currentVersion",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -443,7 +448,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "Latest version: v${BuildConfig.VERSION_NAME}",
+                    text = "Latest version: v$currentVersion",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFF22C55E),
                     fontWeight = FontWeight.Medium

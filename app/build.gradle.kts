@@ -14,7 +14,7 @@ android {
         applicationId = "com.anydl.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
+        versionCode = 6
         versionName = "1.0.4"
 
         resValue("string", "app_version", versionName ?: "1.0.4")
