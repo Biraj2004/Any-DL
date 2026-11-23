@@ -16,25 +16,15 @@
         android:name="com.google.android.gms.permission.AD_ID"
         tools:node="remove" />
 
-    <!-- Legacy Storage Permissions for Android 9 and older (Scoped Storage used on Android 10+) -->
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28"
-        tools:ignore="ScopedStorage" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-
     <application
         android:name=".AnyDlApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.AnyDL"
-        android:usesCleartextTraffic="false"
-        tools:targetApi="35">
+        android:usesCleartextTraffic="false">
 
         <!-- Main Application Activity -->
         <activity
@@ -73,7 +63,7 @@
         <!-- FileProvider for secure sharing of downloaded media -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="com.anydl.app.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data

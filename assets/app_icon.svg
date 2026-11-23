@@ -45,10 +45,9 @@
     </filter>
   </defs>
 
-  <!-- Squircle Canvas (Continuous curvature radius 112px on 512px canvas) -->
-  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#bgGrad)" />
-  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#ambientGlow)" />
-  <rect x="2" y="2" width="508" height="508" rx="114" ry="114" fill="none" stroke="url(#rimStroke)" stroke-width="2.5" />
+  <!-- Full-bleed Google Play artwork. Play applies the outer mask. -->
+  <rect x="0" y="0" width="512" height="512" fill="url(#bgGrad)" />
+  <rect x="0" y="0" width="512" height="512" fill="url(#ambientGlow)" />
 
   <!-- Central Dynamic Monogram: Precision "A" Arch with Integrated Downward Arrow -->
   <g filter="url(#shadow)" transform="translate(0, 4)">

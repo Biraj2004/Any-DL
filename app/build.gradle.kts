@@ -8,8 +8,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val releaseVersionName = providers.gradleProperty("anydlVersionName").getOrElse("1.0.4")
-val releaseVersionCode = providers.gradleProperty("anydlVersionCode").getOrElse("6").toInt()
+val releaseVersionName = providers.gradleProperty("anydlVersionName").getOrElse("1.0.5")
+val releaseVersionCode = providers.gradleProperty("anydlVersionCode").getOrElse("7").toInt()
 val localSigning = Properties().apply {
     rootProject.file(".signing.properties").takeIf(File::isFile)?.inputStream()?.use(::load)
 }
@@ -21,17 +21,14 @@ val releaseKeystore = signingValue("ANYDL_KEYSTORE")
 
 android {
     namespace = "com.anydl.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.anydl.app"
-        minSdk = 26
-        targetSdk = 35
+        minSdk = 29
+        targetSdk = 36
         versionCode = releaseVersionCode
         versionName = releaseVersionName
-
-        resValue("string", "app_version", releaseVersionName)
-        resValue("string", "about_version_label", "Version $releaseVersionName (Release Build)")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -88,6 +85,8 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -113,7 +112,6 @@ dependencies {
 
     // Networking & Serialization
     implementation(libs.okhttp)
-    implementation(libs.okhttp.logging)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 

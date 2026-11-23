@@ -18,7 +18,7 @@ Any DL is provided as an independent, client-side utility developed and maintain
 ## 2. Permitted Use and Legal Purpose
 
 ### 2.1 Personal and Non-Commercial Archival
-Any DL is designed, built, and licensed exclusively for personal, private, and non-commercial educational or archival purposes. The Application serves as a technical convenience tool that enables users to fetch and store copies of publicly available media on their personal local device storage.
+Any DL is intended for lawful personal, educational, or archival use of media you are authorized to download. The [GNU AGPL v3.0](LICENSE) governs use, modification, and distribution of the Any DL software.
 
 ### 2.2 Fair Use Doctrine
 The Application is intended to facilitate lawful fair use under Title 17, United States Code, Section 107 (and equivalent provisions under international intellectual property frameworks), including personal study, research, archiving, commentary, and offline viewing of content to which the user has lawful access.
@@ -42,7 +42,7 @@ You agree not to use the Application to:
 1. Bypass, disable, circumvent, or defeat any technological protection measure (DRM), encryption, or digital rights enforcement mechanism.
 2. Engage in automated mass scraping, botting, denial-of-service, or abusive request bursts against third-party content delivery networks.
 3. Download or distribute unauthorized private content, non-consensual imagery, defamatory material, or content that infringes upon third-party rights.
-4. Modify, reverse-engineer, inject malware into, or redistribute modified builds containing advertisements or unauthorized telemetry.
+4. Distribute malware or falsely represent a modified build as an official Any DL release.
 
 ---
 

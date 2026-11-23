@@ -76,7 +76,7 @@ fun MediaPreviewCard(
         mutableStateOf(emptySet<String>())
     }
 
-    var selectedDownloadType by remember { mutableStateOf(SelectedDownloadType.VIDEO) }
+    var selectedDownloadType by remember(post) { mutableStateOf(SelectedDownloadType.VIDEO) }
 
     val primaryItem = post.mediaItems.firstOrNull()
     val isVideo = primaryItem?.type == MediaType.VIDEO
@@ -406,7 +406,7 @@ fun MediaPreviewCard(
                         FilterChip(
                             selected = selectedDownloadType == SelectedDownloadType.AUDIO,
                             onClick = { selectedDownloadType = SelectedDownloadType.AUDIO },
-                            label = { Text("Audio (MP3)") },
+                            label = { Text("Audio") },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.MusicNote,

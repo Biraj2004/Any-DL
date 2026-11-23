@@ -2,23 +2,13 @@
 
 ## 1. Project Commitment
 
-Any DL is an open-source, client-side media utility engineered with a strict zero-telemetry, zero-ad architecture. The project is committed to ensuring that user media transfers, local files, and network communications remain private, secure, and unmonitored.
+Any DL is an open-source Android utility maintained by Biraj • Any DL Studio. The app contains no advertising or telemetry SDKs.
 
 ---
 
 ## 2. Supported Versions
 
-Security updates, protocol patches, and vulnerability remediations are actively released for the following versions:
-
-| Version | Supported | Status |
-| :--- | :--- | :--- |
-| **v1.0.4+** | Yes | Currently supported (active release). |
-| **v1.0.3** | No | Superseded by v1.0.4. |
-| **v1.0.2** | No | Superseded by v1.0.3. |
-| **v1.0.1** | No | Superseded by v1.0.3. |
-| **v1.0.0** | No | Initial public release. |
-
-Users and contributors are encouraged to run the latest release artifact from the [Releases](https://github.com/Biraj2004/Any-DL/releases) page.
+Security fixes are delivered in the [latest GitHub release](https://github.com/Biraj2004/Any-DL/releases/latest).
 
 ---
 
@@ -30,9 +20,9 @@ Any DL adheres to defensive Android security best practices:
    - Media files are written strictly to standard public directories (`Downloads/Any DL Downloads/`) using the modern Android `MediaStore` API.
    - The application never requests `MANAGE_EXTERNAL_STORAGE`, broad filesystem access, or root privileges.
 
-2. **Zero Cloud Intermediaries**:
-   - All network downloads stream directly from public content delivery networks (CDNs) to the local device storage.
-   - No intermediary proxy servers, third-party backend clouds, or telemetry relay servers are ever contacted.
+2. **Network and storage**
+   - Any DL runs without a developer-operated backend. X metadata requests can use third-party fallbacks described in the [privacy policy](PRIVACY_POLICY.md).
+   - Download history and previews are kept in local app storage. Saved media is written to public Downloads on Android 10 and later.
 
 3. **Strict Ad & Telemetry Exclusion**:
    - The Google Advertising ID (`AD_ID`) permission is explicitly stripped in `AndroidManifest.xml`.
@@ -40,8 +30,7 @@ Any DL adheres to defensive Android security best practices:
    - Any unintentional inclusion of tracking or advertising components is treated as a critical security defect.
 
 4. **Transport Layer Security (TLS)**:
-   - All HTTP connections utilize modern TLS 1.3/1.2 protocols enforced through OkHttp.
-   - Cleartext HTTP traffic is disabled by default in compliance with Android network security configurations.
+   - The Android manifest disables cleartext traffic. HTTPS requests use the platform's TLS configuration through OkHttp.
 
 ---
 

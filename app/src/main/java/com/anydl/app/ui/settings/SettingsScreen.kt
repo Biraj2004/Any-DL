@@ -1,6 +1,5 @@
 package com.anydl.app.ui.settings
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.anydl.app.BuildConfig
@@ -33,7 +32,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,9 +63,6 @@ fun SettingsScreen(
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: BuildConfig.VERSION_NAME
     }
-    val prefs = remember { context.getSharedPreferences("anydl_settings", Context.MODE_PRIVATE) }
-    var autoDownload by remember { mutableStateOf(prefs.getBoolean("auto_download", false)) }
-
     var showTermsDialog by remember { mutableStateOf(false) }
     var showLegalDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
@@ -85,7 +81,7 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 1. Preferences Card
+        // Storage
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -93,54 +89,19 @@ fun SettingsScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Preferences",
+                    text = "Device Storage Location",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Auto-Download on Copy",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = "Automatically detect when a social link is copied and offer to download",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = autoDownload,
-                        onCheckedChange = {
-                            autoDownload = it
-                            prefs.edit().putBoolean("auto_download", it).apply()
-                        }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Column {
-                    Text(
-                        text = "Device Storage Location",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Default Folder in File Manager / Device Storage:\nPhone Storage/Downloads/Any DL Downloads/\n  • Any DL Videos (Reels and MP4 clips)\n  • Any DL Images (Photos and Carousels)\n  • Any DL Audio (Extracted MP3 sound)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                Text(
+                    text = "File Manager > Downloads > Any DL Downloads\n  • Any DL Videos\n  • Any DL Images\n  • Any DL Audio (when the source provides a separate track)\n\nRequires Android 10 or later.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
 
@@ -288,7 +249,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Developed by Biraj • Any DL Studio",
+                            text = stringResource(R.string.developer_attribution),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
@@ -483,7 +444,7 @@ fun SettingsScreen(
                                 "4. Third-Party Platforms\n" +
                                 "Any DL is an independent tool and is NOT affiliated with, sponsored by, or endorsed by Instagram, Meta Platforms, X Corp, Twitter, Facebook, Threads, or Reddit. All trademarks belong to their respective owners.\n\n" +
                                 "5. YouTube Compliance\n" +
-                                "In compliance with Section 4.4 of the Google Play Developer Distribution Agreement, Any DL does not support downloading content from YouTube.",
+                                "Any DL does not support downloading content from YouTube.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -530,22 +491,26 @@ fun SettingsScreen(
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "1. Zero Data Collection\n" +
-                                "Any DL does NOT collect, transmit, store, or share any personal data, usage metrics, telemetry, or device identifiers.\n\n" +
+                        text = "1. Network requests\n" +
+                                "Any DL has no account system, advertising, or analytics. Network services receive the details needed to process the link you submit.\n\n" +
                                 "2. Direct On-Device Streaming\n" +
-                                "All media downloads stream directly from public CDN endpoints to your device's local storage (Downloads/Any DL Downloads). No intermediary proxy or server is involved.\n\n" +
+                                "Media downloads are saved to Downloads/Any DL Downloads. Any DL has no backend. X lookups can fall back to third-party metadata services.\n\n" +
                                 "3. No Advertising ID\n" +
                                 "Any DL has explicitly stripped the Google Advertising ID (AD_ID) permission. There are zero ad networks, zero analytics SDKs, and zero crash reporting beacons.\n\n" +
                                 "4. Scoped Storage Compliance\n" +
-                                "Any DL requests only scoped storage access to write media files to the public Downloads folder via the standard Android MediaStore API. No access to private app files or documents is required.",
+                                "On Android 10 and later, Any DL writes to the public Downloads folder with MediaStore. Download history is kept in the app's local database.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("Close")
-                }
+                TextButton(onClick = {
+                    val page = Uri.parse("https://github.com/Biraj2004/Any-DL/blob/main/PRIVACY_POLICY.md")
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, page)) }
+                }) { Text("Read full policy") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPrivacyDialog = false }) { Text("Close") }
             }
         )
     }

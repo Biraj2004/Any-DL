@@ -275,7 +275,7 @@ fun DownloadItemCard(
                     Icon(Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Default.Delete, contentDescription = "Remove from Library", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -294,7 +294,7 @@ fun openInDefaultPlayer(context: Context, item: DownloadEntity) {
             val file = File(path)
             if (file.exists()) {
                 try {
-                    val fileUri = FileProvider.getUriForFile(context, "com.anydl.app.fileprovider", file)
+                    val fileUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                     val mime = when (item.mediaType) {
                         MediaType.VIDEO -> "video/*"
                         MediaType.AUDIO -> "audio/*"
@@ -346,7 +346,7 @@ private fun shareMedia(context: Context, item: DownloadEntity) {
         item.localFilePath?.let { path ->
             val file = File(path)
             if (file.exists()) {
-                val fileUri = FileProvider.getUriForFile(context, "com.anydl.app.fileprovider", file)
+                val fileUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "*/*"
                     putExtra(Intent.EXTRA_STREAM, fileUri)

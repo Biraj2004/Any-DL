@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from zipfile import ZipFile
 
 
 REPO = os.environ["GITHUB_REPOSITORY"]
@@ -94,8 +95,18 @@ def release_notes(apk, checksum):
     if previous:
         label = "See all changes" if len(commits) > 10 else "Full changelog"
         lines.extend(["", f"[{label}]({PROJECT_URL}/compare/{previous}...{SHA})"])
-    lines.extend(["", "## Download", "", f"Install `{apk.name}` from Assets on Android 8.0 or later.",
-                  f"SHA-256: `{checksum}`", ""])
+    min_sdk = int(os.environ["MIN_SDK"])
+    android_version = {26: "8.0", 27: "8.1", 28: "9", 29: "10"}.get(min_sdk)
+    minimum = f"Android {android_version} or later (API {min_sdk}+)" if android_version else f"Android API {min_sdk}+"
+    with ZipFile(apk) as archive:
+        abis = sorted({entry.split("/")[1] for entry in archive.namelist()
+                       if re.fullmatch(r"lib/[^/]+/[^/]+\.so", entry)})
+    if abis:
+        package_detail = f"Bundled native ABIs: {', '.join(abis)}."
+    else:
+        package_detail = "Universal APK. The package has no native libraries and needs no ABI-specific download."
+    lines.extend(["", "## Download", "", f"Install `{apk.name}` from Assets. Requires {minimum}.",
+                  package_detail, f"SHA-256: `{checksum}`", ""])
     return "\n".join(lines)
 
 

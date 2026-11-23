@@ -2,14 +2,16 @@ package com.anydl.app.service
 
 import android.content.Context
 import android.content.pm.ServiceInfo
-import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.anydl.app.core.database.AnyDlDatabase
 import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.network.NetworkClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.IOException
@@ -41,11 +43,7 @@ class DownloadWorker(
             isIndeterminate = true
         ).build()
 
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(progressNotifId, initialNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            ForegroundInfo(progressNotifId, initialNotification)
-        }
+        return ForegroundInfo(progressNotifId, initialNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -64,45 +62,35 @@ class DownloadWorker(
         val progressNotifId = downloadId.hashCode()
         val alertNotifId = (downloadId + "_alert").hashCode()
 
-        // Set Foreground Service with initial connecting notification
-        val initialNotification = notificationHelper.buildProgressNotification(
-            title = title,
-            progress = 0,
-            isIndeterminate = true
-        ).build()
-
-        val foregroundInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(progressNotifId, initialNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            ForegroundInfo(progressNotifId, initialNotification)
-        }
-        setForeground(foregroundInfo)
-
         try {
+            setForeground(getForegroundInfo())
             val request = Request.Builder()
                 .url(mediaUrl)
                 .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
                 .build()
 
-            val response = NetworkClient.client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                database.downloadDao().markFailed(downloadId, "HTTP ${response.code}")
-                notificationHelper.cancel(progressNotifId)
-                notificationHelper.showFailureNotification(alertNotifId, title, "HTTP ${response.code}")
-                return@withContext Result.failure()
-            }
-
-            val responseBody = response.body ?: throw IOException("Empty response body")
-            val totalBytes = responseBody.contentLength()
-            val inputStream = responseBody.byteStream()
-
-            var lastReportedPercent = 0
-            val saveResult = MediaStoreSaver.saveMediaStream(
-                context = applicationContext,
-                inputStream = inputStream,
-                filename = filename,
-                mediaType = mediaType,
-                onProgress = { written ->
+            val workContext = currentCoroutineContext()
+            val saveResult = NetworkClient.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val message = "Media server returned HTTP ${response.code}."
+                    database.downloadDao().markFailed(downloadId, message)
+                    notificationHelper.showFailureNotification(alertNotifId, title, message)
+                    return@withContext Result.failure()
+                }
+                val body = response.body ?: throw IOException("Empty response body")
+                val contentType = body.contentType()
+                if (contentType?.type == "text" || contentType?.subtype?.endsWith("json") == true) {
+                    throw IOException("Media server returned a document.")
+                }
+                val totalBytes = body.contentLength()
+                var lastReportedPercent = 0
+                MediaStoreSaver.saveMediaStream(
+                    context = applicationContext,
+                    inputStream = body.byteStream(),
+                    filename = filename,
+                    mediaType = mediaType
+                ) { written ->
+                    workContext.ensureActive()
                     if (totalBytes > 0) {
                         val progressPercent = ((written * 100) / totalBytes).toInt().coerceIn(0, 100)
                         if (progressPercent > lastReportedPercent) {
@@ -119,16 +107,13 @@ class DownloadWorker(
                         }
                     }
                 }
-            )
+            }
 
             database.downloadDao().markCompleted(
                 id = downloadId,
                 filePath = saveResult.displayPath,
                 uri = saveResult.uri.toString()
             )
-
-            // Cancel the ongoing progress notification
-            notificationHelper.cancel(progressNotifId)
 
             // Show persistent finished notification with separate alert ID so WorkManager does not clear it
             notificationHelper.showCompletionNotification(
@@ -139,11 +124,16 @@ class DownloadWorker(
             )
 
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            database.downloadDao().markFailed(downloadId, e.message ?: "Download failed")
-            notificationHelper.cancel(progressNotifId)
-            notificationHelper.showFailureNotification(alertNotifId, title, e.message ?: "Failed")
+            currentCoroutineContext().ensureActive()
+            val message = "Download interrupted or could not be saved."
+            database.downloadDao().markFailed(downloadId, message)
+            notificationHelper.showFailureNotification(alertNotifId, title, message)
             Result.failure()
+        } finally {
+            notificationHelper.cancel(progressNotifId)
         }
     }
 }

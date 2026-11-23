@@ -28,3 +28,19 @@ data class PostMetadata(
     val timestamp: Long = System.currentTimeMillis()
 )
 
+fun PostMetadata.audioTrack(): MediaItem? {
+    mediaItems.firstOrNull { it.type == MediaType.AUDIO }?.let { return it }
+    val video = mediaItems.firstOrNull {
+        it.type == MediaType.VIDEO && !it.audioUrl.isNullOrBlank() && it.audioUrl != it.downloadUrl
+    }
+        ?: return null
+    val audioUrl = video.audioUrl ?: return null
+    val baseName = video.filename?.substringBeforeLast('.') ?: "AnyDL_${id}_audio"
+    return video.copy(
+        downloadUrl = audioUrl,
+        type = MediaType.AUDIO,
+        qualityLabel = "Audio Track",
+        filename = "$baseName.m4a"
+    )
+}
+

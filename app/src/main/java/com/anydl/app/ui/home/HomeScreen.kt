@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.anydl.app.core.model.Platform
 import com.anydl.app.core.model.PostMetadata
+import com.anydl.app.core.model.audioTrack
 import com.anydl.app.data.extractor.PlatformClassifier
 import com.anydl.app.data.extractor.UnifiedExtractorEngine
 import com.anydl.app.data.repository.DownloadRepository
@@ -247,6 +248,13 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            Text(
+                text = androidx.compose.ui.res.stringResource(com.anydl.app.R.string.download_rights_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
             // Fetch Button
             Button(
                 onClick = {
@@ -303,25 +311,12 @@ fun HomeScreen(
                         }
                     }
                 },
-                onDownloadAudioOnly = {
-                    scope.launch {
-                        val videoItem = post.mediaItems.firstOrNull { it.type == com.anydl.app.core.model.MediaType.VIDEO }
-                        if (videoItem != null) {
-                            val baseName = videoItem.filename?.substringBeforeLast(".") ?: "AnyDL_${post.id}_audio"
-                            val audioItem = videoItem.copy(
-                                downloadUrl = videoItem.audioUrl ?: videoItem.downloadUrl,
-                                type = com.anydl.app.core.model.MediaType.AUDIO,
-                                qualityLabel = "Audio Track",
-                                filename = "$baseName.m4a"
-                            )
-                            val res = repository.enqueueDownload(post, listOf(audioItem))
-                            when (res) {
-                                is EnqueueResult.AlreadyDownloaded -> {
-                                    snackbarHostState.showSnackbar("Audio already downloaded! Check your Music player.")
-                                }
-                                is EnqueueResult.Enqueued -> {
-                                    snackbarHostState.showSnackbar("Extracting audio… Track in status bar.")
-                                }
+                onDownloadAudioOnly = post.audioTrack()?.let { audioItem ->
+                    {
+                        scope.launch {
+                            when (val res = repository.enqueueDownload(post, listOf(audioItem))) {
+                                is EnqueueResult.AlreadyDownloaded -> snackbarHostState.showSnackbar("Audio already downloaded.")
+                                is EnqueueResult.Enqueued -> snackbarHostState.showSnackbar("Audio download started.")
                             }
                         }
                     }

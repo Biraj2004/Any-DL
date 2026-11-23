@@ -8,6 +8,7 @@ import com.anydl.app.core.network.NetworkClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.regex.Pattern
@@ -41,18 +42,20 @@ class RedditExtractor : MediaExtractor {
             return@withContext rssResult
         }
 
-        // Strategy 3: Direct JSON API with over18 cookie header
+        // Strategy 3: Direct JSON API.
         val jsonResult = fetchAndParseJson(canonicalUrl, finalId, cookieHeader)
         if (jsonResult.isSuccess) {
             return@withContext jsonResult
         }
 
-        // Strategy 4: Old Reddit JSON API Fallback with age-gate bypass
-        val oldRedditUrl = canonicalUrl.replace("www.reddit.com", "old.reddit.com")
-            .replace("reddit.com", "old.reddit.com")
-        val oldJsonResult = fetchAndParseJson(oldRedditUrl, finalId, cookieHeader)
-        if (oldJsonResult.isSuccess) {
-            return@withContext oldJsonResult
+        // Strategy 4: Old Reddit JSON API.
+        val redditUrl = canonicalUrl.toHttpUrlOrNull()
+        if (redditUrl != null && redditUrl.host != "old.reddit.com" &&
+            (redditUrl.host == "reddit.com" || redditUrl.host.endsWith(".reddit.com"))
+        ) {
+            val oldRedditUrl = redditUrl.newBuilder().host("old.reddit.com").build().toString()
+            val oldJsonResult = fetchAndParseJson(oldRedditUrl, finalId, cookieHeader)
+            if (oldJsonResult.isSuccess) return@withContext oldJsonResult
         }
 
         // Strategy 5: HTML SSR & OpenGraph Fallback
@@ -68,7 +71,7 @@ class RedditExtractor : MediaExtractor {
 
     /**
      * Strategy 1: Reddit Embed Player extraction (embed.reddit.com).
-     * Bypasses unauthenticated 403 blocks and age walls while providing progressive MP4s.
+     * Reads public progressive MP4s from the embed response.
      */
     private fun extractViaEmbed(canonicalUrl: String, subreddit: String?, postId: String): Result<PostMetadata> {
         try {
@@ -378,7 +381,7 @@ class RedditExtractor : MediaExtractor {
     }
 
     /**
-     * Strategy 3: JSON API fallback with over18 cookie header.
+     * Strategy 3: JSON API fallback.
      */
     private fun fetchAndParseJson(postUrl: String, identifier: String, cookieHeader: String?): Result<PostMetadata> {
         try {
@@ -389,7 +392,7 @@ class RedditExtractor : MediaExtractor {
                 .url(endpoint)
                 .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
                 .header("Accept", "application/json")
-                .header("Cookie", "over18=1" + if (!cookieHeader.isNullOrBlank()) "; $cookieHeader" else "")
+                .apply { if (!cookieHeader.isNullOrBlank()) header("Cookie", cookieHeader) }
 
             NetworkClient.client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) return Result.failure(Exception("HTTP ${response.code}"))
@@ -536,7 +539,7 @@ class RedditExtractor : MediaExtractor {
                 .url(postUrl)
                 .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
                 .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-                .header("Cookie", "over18=1" + if (!cookieHeader.isNullOrBlank()) "; $cookieHeader" else "")
+                .apply { if (!cookieHeader.isNullOrBlank()) header("Cookie", cookieHeader) }
 
             NetworkClient.client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) return Result.failure(Exception("HTTP ${response.code}"))

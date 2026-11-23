@@ -62,7 +62,7 @@ venv/
 
 # Scratch and temporary testing files
 scratch/
-test/
+/test/
 *.tmp
 *.bak
 *.swp
@@ -78,3 +78,5 @@ apks/
 rea-repo/
 APK Release/
 */playstore/
+/playstore/
+*.local.md

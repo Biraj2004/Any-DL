@@ -10,7 +10,6 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.anydl.app.core.database.AnyDlDatabase
 import com.anydl.app.core.database.entity.DownloadEntity
-import com.anydl.app.core.database.entity.SearchHistoryEntity
 import com.anydl.app.core.model.DownloadStatus
 import com.anydl.app.core.model.MediaItem
 import com.anydl.app.core.model.MediaType
@@ -19,6 +18,7 @@ import com.anydl.app.core.model.PostMetadata
 import com.anydl.app.service.DownloadNotificationHelper
 import com.anydl.app.service.DownloadWorker
 import kotlinx.coroutines.flow.Flow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
 import java.util.UUID
 
@@ -31,7 +31,6 @@ class DownloadRepository(private val context: Context) {
 
     private val database = AnyDlDatabase.getInstance(context)
     private val downloadDao = database.downloadDao()
-    private val historyDao = database.searchHistoryDao()
     private val workManager = WorkManager.getInstance(context)
     private val notificationHelper = DownloadNotificationHelper(context)
 
@@ -43,16 +42,6 @@ class DownloadRepository(private val context: Context) {
         } else {
             downloadDao.getDownloadsByPlatform(platform)
         }
-    }
-
-    suspend fun recordHistory(url: String, platform: Platform, previewUrl: String? = null) {
-        historyDao.insertHistory(
-            SearchHistoryEntity(
-                url = url,
-                platform = platform,
-                previewThumbnail = previewUrl
-            )
-        )
     }
 
     /**
@@ -127,10 +116,22 @@ class DownloadRepository(private val context: Context) {
             val downloadId = UUID.randomUUID().toString()
             val ext = when (mediaItem.type) {
                 MediaType.VIDEO -> "mp4"
-                MediaType.AUDIO -> "mp3"
-                MediaType.IMAGE, MediaType.CAROUSEL -> "jpg"
+                MediaType.AUDIO -> if (mediaItem.filename?.endsWith(".mp3", true) == true) "mp3" else "m4a"
+                MediaType.IMAGE, MediaType.CAROUSEL -> {
+                    val url = mediaItem.downloadUrl.toHttpUrlOrNull()
+                    val extensions = listOf(
+                        url?.queryParameter("format"),
+                        url?.pathSegments?.lastOrNull()?.substringAfterLast('.', ""),
+                        mediaItem.filename?.substringAfterLast('.', "")
+                    )
+                    extensions.firstNotNullOfOrNull { extension ->
+                        extension?.lowercase()?.takeIf { it in setOf("jpg", "jpeg", "png", "gif", "webp", "avif") }
+                    } ?: "jpg"
+                }
             }
-            val filename = "AnyDL_${post.platform.name.lowercase()}_${post.authorHandle}_${System.currentTimeMillis()}_$index.$ext"
+            val safeHandle = post.authorHandle.replace(Regex("[^A-Za-z0-9_-]"), "_").take(48)
+                .ifBlank { "media" }
+            val filename = "AnyDL_${post.platform.name.lowercase()}_${safeHandle}_${System.currentTimeMillis()}_$index.$ext"
 
             val downloadEntity = DownloadEntity(
                 id = downloadId,

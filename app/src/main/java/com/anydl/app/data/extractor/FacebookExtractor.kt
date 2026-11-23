@@ -178,7 +178,7 @@ class FacebookExtractor : MediaExtractor {
                             id = "fb_${System.currentTimeMillis()}",
                             downloadUrl = finalVideoUrl,
                             previewUrl = ogImage,
-                            audioUrl = extractedAudioUrl ?: finalVideoUrl,
+                            audioUrl = extractedAudioUrl,
                             type = MediaType.VIDEO,
                             qualityLabel = if (isHd) "1080p HD" else "720p HD"
                         )

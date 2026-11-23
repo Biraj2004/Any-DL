@@ -1,6 +1,7 @@
 package com.anydl.app.data.extractor
 
 import com.anydl.app.core.model.Platform
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object PlatformClassifier {
 
@@ -16,19 +17,26 @@ object PlatformClassifier {
     private val REDDIT_REGEX = Regex("""https?://(?:(?:www\.|old\.|sh\.|new\.)?reddit\.com/(?:r/[a-zA-Z0-9_]+/comments|comments|gallery)/([A-Za-z0-9]+)|(?:www\.)?redd\.it/([A-Za-z0-9]+)|(?:www\.)?v\.redd\.it/([A-Za-z0-9]+)|reddit\.com/r/[a-zA-Z0-9_]+/s/([A-Za-z0-9]+))""")
 
     fun classify(url: String): Platform {
-        val trimmed = url.trim()
+        val parsed = url.toHttpUrlOrNull() ?: return Platform.UNKNOWN
+        if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return Platform.UNKNOWN
+        val host = parsed.host.trimEnd('.')
         return when {
-            TWITTER_X_REGEX.containsMatchIn(trimmed) || trimmed.contains("twitter.com") || trimmed.contains("x.com") || trimmed.contains("t.co/") -> Platform.TWITTER_X
-            INSTAGRAM_REGEX.containsMatchIn(trimmed) || INSTAGRAM_SHARE_DIRECT_REGEX.containsMatchIn(trimmed) || trimmed.contains("instagram.com") || trimmed.contains("instagr.am") -> Platform.INSTAGRAM
-            THREADS_REGEX.containsMatchIn(trimmed) || trimmed.contains("threads.net") || trimmed.contains("threads.com") -> Platform.THREADS
-            FACEBOOK_REGEX.containsMatchIn(trimmed) || trimmed.contains("facebook.com") || trimmed.contains("fb.watch") || trimmed.contains("fb.gg") || trimmed.contains("fb.com") -> Platform.FACEBOOK
-            REDDIT_REGEX.containsMatchIn(trimmed) || trimmed.contains("reddit.com") || trimmed.contains("redd.it") || trimmed.contains("v.redd.it") -> Platform.REDDIT
-            else -> Platform.fromUrl(trimmed)
+            host.matchesDomain("twitter.com", "x.com", "t.co", "fxtwitter.com", "vxtwitter.com") -> Platform.TWITTER_X
+            host.matchesDomain("instagram.com", "instagr.am") -> Platform.INSTAGRAM
+            host.matchesDomain("threads.net", "threads.com") -> Platform.THREADS
+            host.matchesDomain("facebook.com", "fb.watch", "fb.gg", "fb.com") -> Platform.FACEBOOK
+            host.matchesDomain("reddit.com", "redd.it") -> Platform.REDDIT
+            else -> Platform.UNKNOWN
         }
     }
 
+    private fun String.matchesDomain(vararg domains: String): Boolean =
+        domains.any { this == it || endsWith(".$it") }
+
     fun extractShortcodeOrId(url: String, platform: Platform): String? {
-        val trimmed = url.trim()
+        if (classify(url) != platform) return null
+        val parsed = url.toHttpUrlOrNull() ?: return null
+        val trimmed = parsed.newBuilder().query(null).fragment(null).build().toString()
         return when (platform) {
             Platform.INSTAGRAM -> {
                 INSTAGRAM_REGEX.find(trimmed)?.groupValues?.get(1)
@@ -78,8 +86,8 @@ object PlatformClassifier {
                 }
             }
             Platform.FACEBOOK -> {
-                val vParam = Regex("""[?&]v=(\d+)""").find(trimmed)?.groupValues?.get(1)
-                val fbidParam = Regex("""story_fbid=(\d+)""").find(trimmed)?.groupValues?.get(1)
+                val vParam = parsed.queryParameter("v")?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                val fbidParam = parsed.queryParameter("story_fbid")?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
                 vParam ?: fbidParam ?: run {
                     val m = FACEBOOK_REGEX.find(trimmed)
                     val candidate = m?.groupValues?.get(1)

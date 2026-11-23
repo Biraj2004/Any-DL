@@ -8,6 +8,7 @@ import com.anydl.app.core.model.PostMetadata
 import com.anydl.app.core.network.NetworkClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import org.json.JSONObject
 
@@ -16,15 +17,10 @@ class TwitterXExtractor : MediaExtractor {
     override val supportedPlatform: Platform = Platform.TWITTER_X
 
     override suspend fun extract(url: String, cookieHeader: String?): Result<PostMetadata> = withContext(Dispatchers.IO) {
-        var resolvedUrl = url.trim()
-        var tweetId = PlatformClassifier.extractShortcodeOrId(resolvedUrl, Platform.TWITTER_X)
+        val resolvedUrl = url.trim()
+        val tweetId = PlatformClassifier.extractShortcodeOrId(resolvedUrl, Platform.TWITTER_X)
 
-        if (tweetId == null || resolvedUrl.contains("t.co/")) {
-            resolvedUrl = resolveRedirect(resolvedUrl)
-            tweetId = PlatformClassifier.extractShortcodeOrId(resolvedUrl, Platform.TWITTER_X)
-        }
-
-        if (tweetId == null) {
+        if (tweetId == null || tweetId.any { it !in '0'..'9' }) {
             return@withContext Result.failure(IllegalArgumentException("Could not extract Tweet ID from: $url"))
         }
 
@@ -47,20 +43,6 @@ class TwitterXExtractor : MediaExtractor {
         }
 
         return@withContext Result.failure(Exception("Failed to extract media from X/Twitter post. The post may be deleted or private."))
-    }
-
-    private fun resolveRedirect(rawUrl: String): String {
-        return try {
-            val req = Request.Builder()
-                .url(rawUrl)
-                .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
-                .build()
-            NetworkClient.client.newCall(req).execute().use { response ->
-                response.request.url.toString()
-            }
-        } catch (_: Exception) {
-            rawUrl
-        }
     }
 
     private fun calculateSyndicationToken(id: String): String {
@@ -293,9 +275,15 @@ class TwitterXExtractor : MediaExtractor {
 
     private fun extractViaOpenGraph(originalUrl: String, tweetId: String): Result<PostMetadata> {
         try {
-            val fixupUrl = originalUrl
-                .replace("twitter.com", "vxtwitter.com")
-                .replace("x.com", "vxtwitter.com")
+            val sourceUrl = originalUrl.toHttpUrlOrNull()
+                ?: return Result.failure(IllegalArgumentException("Invalid X post URL."))
+            val fixupUrl = sourceUrl.newBuilder()
+                .scheme("https")
+                .host("vxtwitter.com")
+                .port(443)
+                .query(null)
+                .fragment(null)
+                .build()
 
             val request = Request.Builder()
                 .url(fixupUrl)

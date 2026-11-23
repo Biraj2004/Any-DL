@@ -76,6 +76,7 @@ import coil.compose.AsyncImage
 import com.anydl.app.core.model.MediaItem
 import com.anydl.app.core.model.MediaType
 import com.anydl.app.core.model.PostMetadata
+import com.anydl.app.core.model.audioTrack
 import com.anydl.app.data.extractor.UnifiedExtractorEngine
 import com.anydl.app.data.repository.DownloadRepository
 import com.anydl.app.data.repository.EnqueueResult
@@ -331,7 +332,7 @@ private fun ShareOverlayContent(
             } else if (postMetadata != null) {
                 val post = postMetadata!!
                 val hasVideo = post.mediaItems.any { it.type == MediaType.VIDEO }
-                val hasAudio = hasVideo || post.mediaItems.any { it.type == MediaType.AUDIO }
+                val audioTrack = post.audioTrack()
                 val isMulti = post.mediaItems.size > 1
 
                 // Compact Post Info Strip
@@ -597,9 +598,9 @@ private fun ShareOverlayContent(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (hasAudio) {
+                            if (audioTrack != null) {
                                 ConfigChip(
-                                    label = "Audio (MP3)",
+                                    label = "Audio",
                                     icon = Icons.Default.Audiotrack,
                                     isSelected = selectedType == ConfigDownloadType.AUDIO,
                                     onClick = { selectedType = ConfigDownloadType.AUDIO },
@@ -648,7 +649,7 @@ private fun ShareOverlayContent(
                         when (selectedType) {
                             ConfigDownloadType.AUDIO -> {
                                 ConfigChip(
-                                    label = "MP3 (320 kbps)",
+                                    label = "Original",
                                     icon = Icons.Default.Audiotrack,
                                     isSelected = true,
                                     onClick = {},
@@ -794,20 +795,7 @@ private fun ShareOverlayContent(
                                         post.mediaItems.filter { selectedItemIds.contains(it.id) }
                                     }
                                     selectedType == ConfigDownloadType.AUDIO -> {
-                                        val videoItem = post.mediaItems.firstOrNull { it.type == MediaType.VIDEO }
-                                        if (videoItem != null) {
-                                            val baseName = videoItem.filename?.substringBeforeLast(".") ?: "AnyDL_${post.id}_audio"
-                                            listOf(
-                                                videoItem.copy(
-                                                    downloadUrl = videoItem.audioUrl ?: videoItem.downloadUrl,
-                                                    type = MediaType.AUDIO,
-                                                    qualityLabel = "Audio Track",
-                                                    filename = "$baseName.m4a"
-                                                )
-                                            )
-                                        } else {
-                                            post.mediaItems
-                                        }
+                                        listOfNotNull(post.audioTrack())
                                     }
                                     else -> {
                                         listOfNotNull(post.mediaItems.firstOrNull { it.type == MediaType.VIDEO } ?: post.mediaItems.firstOrNull())

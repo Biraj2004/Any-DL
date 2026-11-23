@@ -24,13 +24,11 @@ abstract class AnyDlDatabase : RoomDatabase() {
 
         fun getInstance(context: Context): AnyDlDatabase {
             return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
+                INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AnyDlDatabase::class.java,
                     "anydl_database.db"
-                ).fallbackToDestructiveMigration().build()
-                INSTANCE = instance
-                instance
+                ).build().also { INSTANCE = it }
             }
         }
     }
