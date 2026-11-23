@@ -78,5 +78,7 @@ apks/
 rea-repo/
 APK Release/
 */playstore/
+!/assets/playstore/
+/assets/playstore/previews/
 /playstore/
 *.local.md

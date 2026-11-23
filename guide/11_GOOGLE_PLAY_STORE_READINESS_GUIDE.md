@@ -23,6 +23,6 @@ The app supports Android 10 and later (API 29+) and targets Android 16 (API 36).
 - Configure Play App Signing and register the intended upload key in the Console. The upload certificate authenticates your uploads. The app signing certificate determines whether installations can update across channels.
 - Review the [privacy policy](../PRIVACY_POLICY.md) when completing Data safety. Consider the metadata requests made to source platforms and X fallback services.
 - Review the data-sync foreground service declaration, permitted uses, and current Console questions.
-- Use the app icon and feature graphic in [the assets directory](../assets/) and capture screenshots of the current release.
+- Use the listing icon, feature graphic, and numbered phone screenshots in [assets/playstore](../assets/playstore/). Refresh the screenshots when the release UI changes.
 - Check the listing and demo media against [Google Play's intellectual property policy](https://support.google.com/googleplay/android-developer/answer/9888072). Use media you own or have permission to use.
 - Exercise a real-device install or update, share flow, transfer, and Library opening before submitting. Verify the public storage folder on Android 10 and a current Android version.

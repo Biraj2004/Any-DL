@@ -24,4 +24,4 @@ Preserve existing download records when the Room schema changes by providing a m
 
 The two adaptive launcher icons share 108 dp background, foreground, and monochrome layers. The cyan and indigo mark fits within the centered 66 dp safe zone. Android supplies the themed tint and launcher mask. The notification status icon uses a separate monochrome silhouette.
 
-The [512 px Play icon](../assets/icon_512.png) has square, full-bleed artwork so Play can apply its own mask. The [1024 × 500 feature graphic](../assets/banner.png) uses the same navy, indigo, and cyan palette. Distribution assets should preserve the Any DL name and Biraj • Any DL Studio attribution.
+The [512 px Play icon](../assets/playstore/store-icon-512.png) has square, full-bleed artwork so Play can apply its own mask. The [1024 × 500 feature graphic](../assets/playstore/feature-graphic-1024x500.png) uses the same navy, indigo, and cyan palette. Distribution assets should preserve the Any DL name and Biraj • Any DL Studio attribution.
