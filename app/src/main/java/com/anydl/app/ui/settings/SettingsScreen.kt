@@ -97,7 +97,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "File Manager > Downloads > Any DL Downloads\n  • Any DL Videos\n  • Any DL Images\n  • Any DL Audio (when the source provides a separate track)\n\nRequires Android 10 or later.",
+                    text = "File Manager > Downloads > Any DL Downloads\n  • Any DL Videos\n  • Any DL Images\n  • Any DL Audio (if available)\n\nRequires Android 10 or later.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium

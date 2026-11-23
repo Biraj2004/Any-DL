@@ -1,6 +1,8 @@
 # Architecture and branding
 
-- **Application** Any DL: Media Saver
+- **Installed app name** Any DL
+- **Android share action** Media Saver
+- **Google Play listing title** Any DL: Media Saver
 - **Maintainer** Biraj • Any DL Studio
 - **Application ID** `com.anydl.app`
 - **Debug application ID** `com.anydl.app.debug`
