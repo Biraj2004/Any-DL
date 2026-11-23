@@ -7,10 +7,15 @@ import com.anydl.app.core.model.PostMetadata
 import com.anydl.app.core.network.NetworkClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 
@@ -108,8 +113,42 @@ class InstagramExtractor : MediaExtractor {
         }
 
         return@withContext Result.failure(
-            Exception("Could not extract media. This Instagram post may be private, age-restricted, region-locked, or requires an active Instagram login session.")
+            Exception(
+                getPublicRestrictionMessage(finalCode)
+                    ?: "Could not extract media. This Instagram post may be private, age-restricted, region-locked, or requires an active Instagram login session."
+            )
         )
+    }
+
+    private fun getPublicRestrictionMessage(shortcode: String): String? {
+        val url = "https://www.instagram.com/api/v1/oembed/".toHttpUrl().newBuilder()
+            .addQueryParameter("url", "https://www.instagram.com/p/$shortcode/")
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", NetworkClient.USER_AGENT_DESKTOP)
+            .header("X-IG-App-ID", "936619743392459")
+            .header("Accept", "application/json")
+            .build()
+        val call = NetworkClient.client.newCall(request)
+        call.timeout().timeout(5, TimeUnit.SECONDS)
+
+        return try {
+            call.execute().use { response ->
+                if (response.code != 400) return null
+                val payload = Json.parseToJsonElement(response.peekBody(8_192).string()) as? JsonObject
+                val reason = payload?.get("blocks_logging_data") as? JsonPrimitive
+                if (reason?.content == "MIN_AGE_ACCOUNT") {
+                    "Instagram reports a minimum-age restriction on this account and did not provide the media to Any DL."
+                } else {
+                    null
+                }
+            }
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
     }
 
     /**
