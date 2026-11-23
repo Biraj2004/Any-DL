@@ -38,6 +38,8 @@ captures/
 *.pem
 *.key
 signing.properties
+/.signing.properties
+/.anydl-signing/
 google-services.json
 
 # Operating System specific files

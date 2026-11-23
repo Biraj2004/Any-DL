@@ -1,0 +1,90 @@
+name: Android Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Plan release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_PUSH: ${{ github.event.before }}
+        run: python3 .github/scripts/android-release.py plan
+
+      - uses: actions/setup-java@v4
+        if: steps.plan.outputs.version != ''
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.plan.outputs.version != ''
+
+      - name: Test and lint
+        if: steps.plan.outputs.version != ''
+        run: bash gradlew :app:testDebugUnitTest :app:lintRelease
+
+      - name: Build and verify signed APK
+        if: steps.plan.outputs.version != ''
+        id: build
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          VERSION_CODE: ${{ steps.plan.outputs.version_code }}
+          KEYSTORE_BASE64: ${{ secrets.ANYDL_KEYSTORE_BASE64 }}
+          ANYDL_STORE_PASSWORD: ${{ secrets.ANYDL_STORE_PASSWORD }}
+          ANYDL_KEY_ALIAS: ${{ secrets.ANYDL_KEY_ALIAS }}
+          ANYDL_KEY_PASSWORD: ${{ secrets.ANYDL_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$ANYDL_STORE_PASSWORD" || -z "$ANYDL_KEY_ALIAS" || -z "$ANYDL_KEY_PASSWORD" ]]; then
+            echo '::notice::Publishing skipped. Configure the four Any DL signing secrets in docs/RELEASING.md.'
+            echo '### APK publishing skipped until signing secrets are configured' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          umask 077
+          ANYDL_KEYSTORE=$(mktemp "$RUNNER_TEMP/anydl-release.XXXXXX")
+          export ANYDL_KEYSTORE
+          trap 'rm -f -- "$ANYDL_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANYDL_KEYSTORE"
+          unset KEYSTORE_BASE64
+
+          bash gradlew :app:assembleRelease --no-daemon \
+            -PanydlVersionName="$VERSION" -PanydlVersionCode="$VERSION_CODE"
+
+          apk="APK Release/AnyDL-v$VERSION-release.apk"
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          certificate=$("$build_tools/apksigner" verify --print-certs "$apk")
+          if ! grep -Fxq 'Signer #1 certificate SHA-256 digest: 81c5f240925c6c5c72c073c35a646054c7318c304806e0d92d7c6aa6923981f7' <<< "$certificate"; then
+            echo '::error::The APK signing certificate does not match the published Any DL v1.0.4 APK.'
+            exit 1
+          fi
+          badging=$("$build_tools/aapt2" dump badging "$apk")
+          grep -F "package: name='com.anydl.app' versionCode='$VERSION_CODE' versionName='$VERSION'" <<< "$badging"
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
+
+      - name: Publish APK and release notes
+        if: steps.build.outputs.verified == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          PREVIOUS: ${{ steps.plan.outputs.previous }}
+        run: python3 .github/scripts/android-release.py publish

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,17 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
+
+val releaseVersionName = providers.gradleProperty("anydlVersionName").getOrElse("1.0.4")
+val releaseVersionCode = providers.gradleProperty("anydlVersionCode").getOrElse("6").toInt()
+val localSigning = Properties().apply {
+    rootProject.file(".signing.properties").takeIf(File::isFile)?.inputStream()?.use(::load)
+}
+
+fun signingValue(name: String): String? = providers.environmentVariable(name).orNull
+    ?: localSigning.getProperty(name)
+
+val releaseKeystore = signingValue("ANYDL_KEYSTORE")
 
 android {
     namespace = "com.anydl.app"
@@ -14,15 +27,26 @@ android {
         applicationId = "com.anydl.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.4"
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
 
-        resValue("string", "app_version", versionName ?: "1.0.4")
-        resValue("string", "about_version_label", "Version ${versionName ?: "1.0.4"} (Release Build)")
+        resValue("string", "app_version", releaseVersionName)
+        resValue("string", "about_version_label", "Version $releaseVersionName (Release Build)")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystore)
+                storePassword = signingValue("ANYDL_STORE_PASSWORD")
+                keyAlias = signingValue("ANYDL_KEY_ALIAS")
+                keyPassword = signingValue("ANYDL_KEY_PASSWORD")
+            }
         }
     }
 
@@ -34,7 +58,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -97,32 +121,17 @@ dependencies {
     implementation(libs.coil.compose)
 }
 
-// Automatically copy newly built release APK and AAB to the root "APK Release" directory
-val copyReleaseArtifactsTask = tasks.register("copyReleaseArtifacts") {
+val releaseArtifacts = mapOf(
+    "assembleRelease" to "outputs/apk/release/app-release.apk",
+    "bundleRelease" to "outputs/bundle/release/app-release.aab"
+)
+tasks.matching { it.name in releaseArtifacts }.configureEach {
+    val source = layout.buildDirectory.file(releaseArtifacts.getValue(name))
+    val targetDirectory = rootProject.file("APK Release")
     doLast {
-        val rootDir = project.rootDir
-        val targetDir = File(rootDir, "APK Release")
-        if (!targetDir.exists()) {
-            targetDir.mkdirs()
-        }
-
-        val apkFile = File(layout.buildDirectory.asFile.get(), "outputs/apk/release/app-release.apk")
-        if (apkFile.exists()) {
-            val destApk = File(targetDir, "AnyDL-v${android.defaultConfig.versionName}-release.apk")
-            apkFile.copyTo(destApk, overwrite = true)
-            println("Successfully copied release APK to: ${destApk.absolutePath}")
-        }
-
-        val aabFile = File(layout.buildDirectory.asFile.get(), "outputs/bundle/release/app-release.aab")
-        if (aabFile.exists()) {
-            val destAab = File(targetDir, "AnyDL-v${android.defaultConfig.versionName}-release.aab")
-            aabFile.copyTo(destAab, overwrite = true)
-            println("Successfully copied release AAB to: ${destAab.absolutePath}")
-        }
+        val artifact = source.get().asFile
+        val destination = targetDirectory.resolve("AnyDL-v$releaseVersionName-release.${artifact.extension}")
+        artifact.copyTo(destination, overwrite = true)
+        logger.lifecycle("Copied release artifact to ${destination.absolutePath}")
     }
-}
-
-afterEvaluate {
-    tasks.findByName("assembleRelease")?.finalizedBy(copyReleaseArtifactsTask)
-    tasks.findByName("bundleRelease")?.finalizedBy(copyReleaseArtifactsTask)
 }
